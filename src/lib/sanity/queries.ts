@@ -46,6 +46,12 @@ export const fetchProjects = () =>
     `*[_type == "project" && hidden != true] | order(order asc) { ${PROJECT_FIELDS} }`,
   );
 
+/** These projects in this order, hidden ones included (alternative layouts like /perfil) */
+export const fetchProjectsBySlugs = (slugs: string[]) =>
+  sanityClient
+    .fetch<SanityProject[]>(`*[_type == "project" && slug.current in $slugs] { ${PROJECT_FIELDS} }`, { slugs })
+    .then((list) => slugs.map((s) => list.find((p) => p.slug === s)).filter((p): p is SanityProject => !!p));
+
 export const fetchProjectBySlug = (slug: string) =>
   sanityClient.fetch<SanityProject | null>(
     `*[_type == "project" && slug.current == $slug][0] { ${PROJECT_FIELDS} }`,

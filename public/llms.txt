@@ -1,18 +1,19 @@
 # Jose Peláez
 
-> Product and brand designer based in Madrid. Brand identities, websites and digital products, designed and built end to end.
+> Product designer in Madrid who designs and builds: design systems, internal tools and data products at Seedtag, taken from Figma to production with code and AI.
 
-Brand identity, product design and the front-end build that ships it. Day to day, product interfaces at Seedtag; alongside that, brand and product work taken on directly, from naming and identity to websites.
-
-Services: brand identity & naming, product & UI design, web design & development, design systems.
+Role: Product Designer at Seedtag (adtech). Designs the product and builds it: UX/UI, design systems, front-end (React, TypeScript) and AI-assisted automation of repetitive work.
 
 Contact: josepelaez0218@gmail.com
 
-## Pages
+## Selected work (role · result)
 
-- [Home](/): Selected projects and a short introduction.
-- [Seedtag Design System](/work/seedtag-design-system): A design system built for Seedtag's internal tools — shared components, patterns and tone applied across every internal web app, including Liz Agent.
-- [Mosaic](/work/mosaic): A creative-diagnosis tool for Seedtag's neuro-contextual AI — turning dense attention and emotion data into pre-campaign recommendations a creative team can act on. (Campaign examples shown throughout are fictional, built for demonstration only.)
-- [Emotion Quotient](/work/seedtag-emotion-quotient): A live weekly report ranking the 5 cultural moments the world felt most — built on Seedtag's own content-emotion technology.
-- [Black Coffee](/work/black-coffee): Brand identity for a coffee brand: a stacked wordmark of rounded, stencil-like letters, built to be cropped, enlarged and applied to cards, packaging, posters and signage.
-- [500 Años de Historia](/work/500-anos-de-historia): Brand identity for an art exhibition.
+- [Seedtag Design System](https://www.josepelaez.es/?p=seedtag-design-system) — designed it. One set of components behind every internal tool at Seedtag, from ad-configuration modals to Liz Agent.
+- [Emotion Quotient](https://www.josepelaez.es/?p=seedtag-emotion-quotient) — designed and built it. A public weekly report on the moments the world felt most; live every week since August 2026, prepared automatically and reviewed by a person.
+- [Seedtag Events](https://www.josepelaez.es/?p=seedtag-events) — designed and built it. A platform where marketing builds its own on-brand event landings: 16 sections, a landing in under 15 minutes; the team now launches real events on its own.
+- [Buen Puerto + Vela](https://www.josepelaez.es/?p=buen-puerto) — designed the website and the metrics platform behind it, which explains a site's month in one sentence.
+- [Táctica](https://www.josepelaez.es/?p=tactica) — designed and coded solo. A chess app, live, with accounts, leagues with friends and a daily challenge.
+
+## On my own (https://www.josepelaez.es/ → On my own)
+
+Music apps (WOODS, Persona), interactive web pieces (a cloth hero, physics letters, image trail, a gyroscope poster), Bitmap Studio.

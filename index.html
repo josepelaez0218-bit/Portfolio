@@ -3,18 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Jose Peláez — Product & Brand Design</title>
-    <meta name="description" content="Jose Peláez — product and brand designer based in Madrid. Brand identities, websites and digital products, designed and built end to end." />
+    <title>Jose Peláez — Product Designer</title>
+    <meta name="description" content="Jose Peláez — product designer in Madrid who designs and builds: design systems, internal tools and data products at Seedtag, taken from Figma to production with code and AI." />
     <meta name="author" content="Jose Peláez" />
 
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Jose Peláez — Product & Brand Design" />
-    <meta property="og:description" content="Jose Peláez — product and brand designer based in Madrid. Brand identities, websites and digital products, designed and built end to end." />
+    <meta property="og:title" content="Jose Peláez — Product Designer" />
+    <meta property="og:description" content="Jose Peláez — product designer in Madrid who designs and builds: design systems, internal tools and data products at Seedtag, taken from Figma to production with code and AI." />
     <meta property="og:url" content="https://www.josepelaez.es/" />
 
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Jose Peláez — Product & Brand Design" />
-    <meta name="twitter:description" content="Jose Peláez — product and brand designer based in Madrid. Brand identities, websites and digital products, designed and built end to end." />
+    <meta name="twitter:title" content="Jose Peláez — Product Designer" />
+    <meta name="twitter:description" content="Jose Peláez — product designer in Madrid who designs and builds: design systems, internal tools and data products at Seedtag, taken from Figma to production with code and AI." />
 
     <meta property="og:image" content="https://www.josepelaez.es/og-image.png" />
     <meta property="og:image:width" content="1200" />
@@ -27,12 +27,13 @@
         "@context": "https://schema.org",
         "@type": "Person",
         "name": "Jose Peláez",
-        "jobTitle": "Product & Brand Designer",
+        "jobTitle": "Product Designer",
+        "worksFor": { "@type": "Organization", "name": "Seedtag" },
         "url": "https://www.josepelaez.es/",
         "email": "mailto:josepelaez0218@gmail.com",
         "address": { "@type": "PostalAddress", "addressLocality": "Madrid", "addressCountry": "ES" },
-        "knowsAbout": ["Brand identity", "Naming", "Product design", "UI design", "Web design", "Front-end development", "Design systems"],
-        "description": "Jose Peláez — product and brand designer based in Madrid. Brand identities, websites and digital products, designed and built end to end."
+        "knowsAbout": ["Product design", "Design systems", "UX/UI design", "Internal tools", "Data visualisation", "Front-end development (React, TypeScript)", "Prototyping", "AI-assisted workflows and automation"],
+        "description": "Jose Peláez — product designer in Madrid who designs and builds: design systems, internal tools and data products at Seedtag, taken from Figma to production with code and AI."
       }
     </script>
     <script type="application/ld+json">
@@ -46,7 +47,27 @@
   </head>
 
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- The same content as the page, as plain HTML for readers that don't run JavaScript
+           (ATS, AI assistants, link previews). React replaces it on load. -->
+      <main style="font-family:system-ui,sans-serif;max-width:720px;margin:48px auto;padding:0 16px;color:#111">
+        <h1>Jose Peláez — Product Designer</h1>
+        <p>Product designer in Madrid who designs and builds: design systems, internal tools and data products at Seedtag, taken from Figma to production with code (React, TypeScript) and AI-assisted automation.</p>
+        <p>Madrid. Contact: <a href="mailto:josepelaez0218@gmail.com">josepelaez0218@gmail.com</a></p>
+        <h2>Selected work</h2>
+        <ul>
+          <li><a href="/?p=seedtag-design-system"><strong>Seedtag Design System</strong></a> — Role: product design. One set of components behind every internal tool at Seedtag, from ad-configuration modals to Liz Agent.</li>
+          <li><a href="/?p=seedtag-emotion-quotient"><strong>Emotion Quotient</strong></a> — Role: design and front-end. A public weekly report on the moments the world felt most; live every week since August 2026, prepared automatically and reviewed by a person.</li>
+          <li><a href="/?p=seedtag-events"><strong>Seedtag Events</strong></a> — Role: product design and front-end. A platform where marketing builds its own on-brand event landings: 16 sections, a landing in under 15 minutes; the team now launches real events on its own.</li>
+          <li><a href="/?p=buen-puerto"><strong>Buen Puerto + Vela</strong></a> — Role: design and development. A studio website and the metrics platform behind it, which explains a site's month in one sentence.</li>
+          <li><a href="/?p=tactica"><strong>Táctica</strong></a> — Role: product design and development, solo. A chess app, live, with accounts, leagues and a daily challenge.</li>
+        </ul>
+        <h2>Skills</h2>
+        <p>Product design · Design systems · UX/UI · Internal tools · Data visualisation · Front-end development (React, TypeScript) · Prototyping · AI-assisted workflows and automation.</p>
+        <h2>On my own</h2>
+        <p>Music apps (WOODS, Persona), interactive web pieces (cloth hero, physics letters, image trail, a gyroscope poster) and Bitmap Studio.</p>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
