@@ -223,7 +223,7 @@ const CalmVideo = ({ src, poster, index, className = "" }: { src: string; poster
   useEffect(() => {
     const v = ref.current;
     if (!v) return;
-    const io = new IntersectionObserver(([e]) => e.isIntersecting && (setNear(true), io.disconnect()), { root: v.closest(".vz-row"), rootMargin: "0px 150% 0px 150%" });
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && (setNear(true), io.disconnect()), window.matchMedia("(min-width: 768px)").matches ? { root: v.closest(".vz-row"), rootMargin: "0px 150% 0px 150%" } : { rootMargin: "100% 0px 100% 0px" });
     io.observe(v);
     return () => io.disconnect();
   }, []);
@@ -277,7 +277,7 @@ const LazyLoop = ({ src, poster, className = "" }: { src: string; poster?: strin
   useEffect(() => {
     const v = ref.current;
     if (!v) return;
-    const io = new IntersectionObserver(([e]) => e.isIntersecting && (setNear(true), io.disconnect()), { root: v.closest(".vz-row"), rootMargin: "0px 150% 0px 150%" });
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && (setNear(true), io.disconnect()), window.matchMedia("(min-width: 768px)").matches ? { root: v.closest(".vz-row"), rootMargin: "0px 150% 0px 150%" } : { rootMargin: "100% 0px 100% 0px" });
     io.observe(v);
     return () => io.disconnect();
   }, []);
@@ -305,6 +305,14 @@ const shortText = (t = "") => {
   if (parts[1] && (out + " " + parts[1]).length <= 170) out += " " + parts[1].trim();
   return out;
 };
+// projects whose pictures were redone for this page: one composition per section, in order
+const SECTION_MEDIA: Record<string, { img: string; ratio: number }[]> = {
+  tactica: [
+    { img: "/perfil/tactica-screens.jpg", ratio: 1.2 }, // Context: train, daily challenge, stats
+    { img: "/perfil/tactica-board.jpg", ratio: 1.2 }, //   Problem: the board first
+    { img: "/perfil/tactica-more.jpg", ratio: 1.2 }, //    Solution: progress, achievements, weak spots
+  ],
+};
 // projects whose social carousel was recorded as a horizontal video (slides passing by)
 const CAROUSELS: Record<string, string> = { "seedtag-emotion-quotient": "/perfil/eq-carousel.mp4" };
 // pictures left out of a project's row (matched against the picture's alt text)
@@ -329,6 +337,12 @@ const caseCards = (p: SanityProject): CaseCard[] => {
   else if (cover) out.push({ key: "cover", img: pic(cover, 2000), ratio: ratioOf(cover), text: p.description ?? "" });
   (p.sections ?? []).forEach((sec, si) => {
     const text = shortText(sec.headline || sec.body);
+    const redone = SECTION_MEDIA[p.slug];
+    if (redone) {
+      const m = redone[si];
+      if (m) out.push({ key: `s${si}`, img: m.img, ratio: m.ratio, label: sec.label, text });
+      return;
+    }
     // a social carousel (4+ portrait slides) plays as one video instead of a card per slide
     const pics = (sec.images ?? []).filter((im) => (im as { asset?: unknown }).asset);
     const carousel = CAROUSELS[p.slug] && pics.length >= 4 && pics.every((im) => (ratioOf(im) ?? 1) < 0.9);
@@ -442,7 +456,7 @@ const Vistazo = () => {
 
   return (
     <main
-      className="h-[100svh] overflow-hidden bg-background text-foreground flex flex-col transition-colors duration-700"
+      className="vz-main h-[100svh] overflow-hidden bg-background text-foreground flex flex-col transition-colors duration-700"
       // On my own goes dark, for contrast with the work
       style={
         (tab === "own"
@@ -456,10 +470,25 @@ const Vistazo = () => {
         <meta name="description" content={SEO_DESC} />
         <script type="application/ld+json">{JSON.stringify(SEO_LD)}</script>
       </Helmet>
-      <style>{`.vz-row { --w-now: 86vw } @media (min-width: 768px) { .vz-row { --w-now: ${SPAN} } } .vz-row::-webkit-scrollbar { display: none } @keyframes vz-rise { from { transform: translateY(105%) } to { transform: none } } @keyframes vz-fade { from { opacity: 0 } to { opacity: 1 } } @keyframes vz-card { from { opacity: 0; transform: translateX(80px) } to { opacity: 1; transform: none } } @media (prefers-reduced-motion: reduce) { .vz-intro, .vz-intro * { animation: none !important } } @keyframes vz-in { from { opacity: 0; transform: translateX(24px) } to { opacity: 1; transform: none } }`}</style>
+      <style>{`
+        /* the sentence under each name: on screens with a mouse it appears on hover; everywhere else it's always shown */
+        .vz-hover { transition: opacity .3s }
+        @media (hover: hover) and (pointer: fine) and (min-width: 768px) {
+          .vz-hover { opacity: 0 }
+          .group:hover .vz-hover, .group:focus-visible .vz-hover { opacity: 1 }
+        }
+        /* Phones: the cards stack and the page scrolls normally */
+        @media (max-width: 767px) {
+          html, body { overflow-x: clip }
+          .vz-main { height: auto !important; min-height: 100svh; overflow: visible !important; overflow-x: clip !important }
+          .vz-row { flex-direction: column; overflow: visible !important; padding-top: 32px !important; padding-bottom: 48px !important; gap: 36px }
+          .vz-row > * { height: auto !important; width: 100% !important }
+          .vz-row > * > :last-child { flex: none !important; aspect-ratio: 4 / 3; height: auto !important }
+        }
+        .vz-row { --w-now: 86vw } @media (min-width: 768px) { .vz-row { --w-now: ${SPAN} } } .vz-row::-webkit-scrollbar { display: none } @keyframes vz-rise { from { transform: translateY(105%) } to { transform: none } } @keyframes vz-fade { from { opacity: 0 } to { opacity: 1 } } @keyframes vz-card { from { opacity: 0; transform: translateX(80px) } to { opacity: 1; transform: none } } @media (prefers-reduced-motion: reduce) { .vz-intro, .vz-intro * { animation: none !important } } @keyframes vz-in { from { opacity: 0; transform: translateX(24px) } to { opacity: 1; transform: none } }`}</style>
 
       {/* Top: title left, one pill right */}
-      <header className="flex flex-col-reverse md:flex-row items-start justify-between gap-4 md:gap-6 px-4 pt-4">
+      <header className="flex flex-col md:flex-row items-start justify-between gap-5 md:gap-6 px-4 pt-4">
         <div>
         <h1 className={`vz-intro font-display leading-[1.12] tracking-[-0.025em] ${TITLE_VARIANT}`}>
           {(openP && openItem?.intro ? [t.title.split("\n")[0], ...openItem.intro[lang]] : (openP ? t.caseTitle.replace("{name}", openP.title) : tab === "own" ? t.titleOwn : t.title).split("\n")).map((line, i) => (
@@ -580,7 +609,8 @@ const Vistazo = () => {
                     </div>
                   );
                 const cardRatio = 1.2;
-                const fits = !c.video && c.ratio !== undefined && Math.abs(c.ratio - cardRatio) / cardRatio < 0.05;
+                // videos fill their card (no frame), except Vela's light screens, which keep the grey plate
+                const fits = (!!c.video && !/vela-/.test(c.video)) || (!c.video && c.ratio !== undefined && Math.abs(c.ratio - cardRatio) / cardRatio < 0.05);
                 if (fits)
                   return (
                     <div className="flex-1 min-h-0 overflow-hidden rounded-[6px]">
@@ -646,9 +676,9 @@ const Vistazo = () => {
               <div className="h-[2.9em] md:h-[1.45em] text-[12px] leading-[1.45] mb-2 flex items-end min-w-0">
                 <p className="max-w-[46ch] line-clamp-2 [text-wrap:balance] md:max-w-none md:truncate">
                   <span>{it.name}</span>
-                  <span className="text-foreground/50 ml-2 transition-opacity duration-300 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-visible:opacity-100">{it.line[lang]}</span>
+                  <span className="text-foreground/50 ml-2 vz-hover">{it.line[lang]}</span>
                   {it.href && (
-                    <a href={it.href} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="transition-opacity duration-300 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 ml-3 underline underline-offset-[3px] decoration-1 hover:opacity-70">
+                    <a href={it.href} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="vz-hover ml-3 underline underline-offset-[3px] decoration-1 hover:opacity-70">
                       {t.try}
                     </a>
                   )}
