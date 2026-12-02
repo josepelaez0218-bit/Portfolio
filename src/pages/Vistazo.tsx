@@ -170,8 +170,10 @@ const ITEMS: Item[] = [
     name: "Bitmap Studio",
     line: { en: "Turns any picture or video into a grid of dots.", es: "Convierte cualquier imagen o vídeo en una retícula de puntos." },
     img: "/perfil/bitmap.jpg",
-    video: "/perfil/bitmap.mp4", // the tool turning a clip into dots, switching styles
+    video: "/perfil/bitmap.mp4", // the tool itself (panel + canvas) turning a clip into dots, switching styles
     loop: true, // always moving, no rest
+    plate: "#F2F2F2",
+    ratio: 1600 / 1000,
     href: "https://bitmap-studio.netlify.app",
   },
 ];
@@ -387,9 +389,20 @@ const SWAP: Record<string, { match: RegExp; video: string; poster?: string; rati
     { match: /event results/i, video: "/perfil/vela-result.mp4", poster: "/perfil/vela-result.jpg", ratio: 1220 / 1017 },
   ],
 };
+// Extra cards added at the end of a case (no Sanity picture for them)
+const EXTRA: Record<string, { video: string; img: string; ratio: number; label: L; text: L }[]> = {
+  "seedtag-emotion-quotient": [
+    {
+      video: "/perfil/eq-auto.mp4", img: "/perfil/eq-auto.jpg", ratio: 1200 / 1070,
+      label: { en: "Automation", es: "Automatización" },
+      text: { en: "Automated content for social media: every week, the same data that publishes the report generates its stories and posts, ready to share.", es: "Contenido automatizado para redes: cada semana, los mismos datos que publican el informe generan sus stories y posts, listos para compartir." },
+    },
+  ],
+};
 // Static pictures replaced by an animation (matched by asset id)
-const ANIMATED: Record<string, { video: string; poster: string }> = {
+const ANIMATED: Record<string, { video: string; poster: string; ratio?: number }> = {
   "8a8023bd": { video: "/perfil/eq-emotions.mp4", poster: "/perfil/eq-emotions.jpg" }, // emotion wheel → colour → glow → badges pop
+  "2c5a5508": { video: "/perfil/eq-site.mp4", poster: "/perfil/eq-site.jpg", ratio: 1600 / 900 }, // the live report, scrolled down to Top 1 (framed)
 };
 // Captions written for pictures whose own text was technical or missing (matched by asset id)
 const CAPTIONS: Record<string, L> = {
@@ -433,10 +446,11 @@ const caseCards = (p: SanityProject, lang: "en" | "es"): CaseCard[] => {
     ];
     media.forEach((m, i) => out.push({ ...m, key: `s${si}-${i}`, label: sec.label, text: i === 0 ? text : ((m as { alt?: string }).alt ?? "") }));
   });
+  (EXTRA[p.slug] ?? []).forEach((x, i) => out.push({ key: `x${i}`, video: x.video, img: x.img, ratio: x.ratio, label: x.label[lang], text: x.text[lang] }));
   out.forEach((c) => {
     // pictures replaced by an animation that tells the same thing
-    const sw = Object.keys(ANIMATED).find((k) => (c.img ?? "").includes(k));
-    if (sw) { c.video = ANIMATED[sw].video; c.img = ANIMATED[sw].poster; c.ratio = 1200 / 1070; }
+    const sw = Object.keys(ANIMATED).find((k) => (c.img ?? c.video ?? "").includes(k));
+    if (sw) { c.video = ANIMATED[sw].video; c.img = ANIMATED[sw].poster; c.ratio = ANIMATED[sw].ratio ?? 1200 / 1070; }
     const id = Object.keys(CAPTIONS).find((k) => (c.img ?? c.video ?? "").includes(k));
     if (id) c.text = CAPTIONS[id][lang];
   });
@@ -703,7 +717,7 @@ const Vistazo = () => {
                   );
                 const cardRatio = 1.2;
                 // videos fill their card (no frame), except Vela's light screens, which keep the grey plate
-                const fits = (!!c.video && !/vela-/.test(c.video)) || (!c.video && c.ratio !== undefined && Math.abs(c.ratio - cardRatio) / cardRatio < 0.05);
+                const fits = (!!c.video && !/vela-|eq-site/.test(c.video)) || (!c.video && c.ratio !== undefined && Math.abs(c.ratio - cardRatio) / cardRatio < 0.05);
                 if (fits)
                   return (
                     <div className="flex-1 min-h-0 overflow-hidden rounded-[6px]">
@@ -717,7 +731,8 @@ const Vistazo = () => {
                   );
                 const r = c.ratio ?? 16 / 9;
                 return (
-                  <div className="flex-1 min-h-0 overflow-hidden rounded-[6px] p-[6%]" style={{ background: "var(--plate)" }}>
+                  // a project with its own ground colour (EQ: its cover's #F5F7F9) uses it for every frame, so the case matches
+                  <div className="flex-1 min-h-0 overflow-hidden rounded-[6px] p-[6%]" style={{ background: openItem?.contain ?? "var(--plate)" }}>
                     <div className="w-full h-full flex items-center justify-center" style={{ containerType: "size" }}>
                       <div className="overflow-hidden rounded-[4px]" style={{ width: `min(100cqw, calc(100cqh * ${r}))`, aspectRatio: String(r) }}>
                         {c.video ? (
