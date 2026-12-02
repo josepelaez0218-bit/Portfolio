@@ -169,10 +169,9 @@ const ITEMS: Item[] = [
     key: "bitmap",
     name: "Bitmap Studio",
     line: { en: "Turns any picture or video into a grid of dots.", es: "Convierte cualquier imagen o vídeo en una retícula de puntos." },
-    img: "/perfil/bitmap-ui.jpg",
+    img: "/perfil/bitmap.jpg",
+    video: "/perfil/bitmap.mp4", // the tool turning a clip into dots, switching styles
     href: "https://bitmap-studio.netlify.app",
-    plate: "#ECEBE7",
-    ratio: 2880 / 1960,
   },
 ];
 
@@ -306,11 +305,28 @@ const shortText = (t = "") => {
   return out;
 };
 // projects whose pictures were redone for this page: one composition per section, in order
-const SECTION_MEDIA: Record<string, { img: string; ratio: number }[]> = {
+type Redone = { img?: string; video?: string; ratio: number; text?: L };
+const SECTION_MEDIA: Record<string, Redone[][]> = {
   tactica: [
-    { img: "/perfil/tactica-screens.jpg", ratio: 1.2 }, // Context: train, daily challenge, stats
-    { img: "/perfil/tactica-board.jpg", ratio: 1.2 }, //   Problem: the board first
-    { img: "/perfil/tactica-more.jpg", ratio: 1.2 }, //    Solution: progress, achievements, weak spots
+    [{ img: "/perfil/tactica-screens.jpg", ratio: 1.2 }], // Context: train, daily challenge, stats
+    [{ img: "/perfil/tactica-board.jpg", ratio: 1.2 }], //   Problem: the board first
+    [{ img: "/perfil/tactica-more.jpg", ratio: 1.2 }], //    Solution: progress, achievements, weak spots
+  ],
+  // Buen Puerto + Vela: each Vela recording acts out the sentence above it
+  "buen-puerto": [
+    [{ video: "/perfil/bp-design.mp4", ratio: 1280 / 1000 }],
+    [{ video: "/perfil/vela-problem.mp4", img: "/perfil/vela-problem.jpg", ratio: 1220 / 1016 }], // jargon struck out → one plain sentence
+    [
+      { video: "/perfil/vela-numbers.mp4", img: "/perfil/vela-numbers.jpg", ratio: 1220 / 1016 }, // the few numbers that matter count up
+      {
+        video: "/perfil/vela-inicio.mp4", img: "/perfil/vela-inicio.jpg", ratio: 1220 / 1016,
+        text: { en: "For an event, it runs the calendar: invitation, reminder and the 48-hour notice, with who has confirmed.", es: "En un evento lleva el calendario: invitación, recordatorio y aviso de 48 h, con quién ha confirmado." },
+      },
+      {
+        video: "/perfil/vela-result.mp4", img: "/perfil/vela-result.jpg", ratio: 1220 / 1016,
+        text: { en: "Afterwards, the results: who came, which channel brought them and where people dropped off.", es: "Después, los resultados: quién vino, qué canal los trajo y dónde se perdió la gente." },
+      },
+    ],
   ],
 };
 // projects whose social carousel was recorded as a horizontal video (slides passing by)
@@ -327,7 +343,7 @@ const SWAP: Record<string, { match: RegExp; video: string; poster?: string; rati
     { match: /event results/i, video: "/perfil/vela-result.mp4", poster: "/perfil/vela-result.jpg", ratio: 1220 / 1017 },
   ],
 };
-const caseCards = (p: SanityProject): CaseCard[] => {
+const caseCards = (p: SanityProject, lang: "en" | "es"): CaseCard[] => {
   const pic = (im: unknown, w = 1600) => urlForImage(im as never).width(w).auto("format").quality(82).url();
   const out: CaseCard[] = [];
   const cover = p.hero ?? p.cover;
@@ -339,8 +355,9 @@ const caseCards = (p: SanityProject): CaseCard[] => {
     const text = shortText(sec.headline || sec.body);
     const redone = SECTION_MEDIA[p.slug];
     if (redone) {
-      const m = redone[si];
-      if (m) out.push({ key: `s${si}`, img: m.img, ratio: m.ratio, label: sec.label, text });
+      (redone[si] ?? []).forEach((m, i) =>
+        out.push({ key: `s${si}-${i}`, img: m.img, video: m.video, ratio: m.ratio, label: sec.label, text: m.text ? m.text[lang] : i === 0 ? text : "" }),
+      );
       return;
     }
     // a social carousel (4+ portrait slides) plays as one video instead of a card per slide
@@ -487,10 +504,14 @@ const Vistazo = () => {
         }
         /* Phones: the cards stack and the page scrolls normally */
         @media (max-width: 767px) {
-          .vz-head { position: sticky; top: 0; z-index: 40; background: hsl(var(--background)); padding-bottom: 12px; gap: 12px; transition: gap .3s }
-          .vz-head .vz-sub { display: block; max-height: 1.4em; transition: max-height .35s ease, opacity .25s ease }
-          .vz-head.vz-scrolled { gap: 8px }
-          .vz-head.vz-scrolled .vz-sub { max-height: 0; opacity: 0 }
+          /* the title scrolls away; the bar under it (tabs + contact) stays on top */
+          .vz-head { display: contents }
+          .vz-head > :first-child { padding: 16px 16px 20px }
+          .vz-navbar { position: sticky; top: 0; z-index: 40; background: hsl(var(--background)); padding: 14px 16px;
+            border-top: 1px solid hsl(var(--foreground) / .1); border-bottom: 1px solid hsl(var(--foreground) / .1); font-size: 15px }
+          .vz-navbar nav { gap: 0 !important; font-size: 15px }
+          .vz-navbar nav button:first-child { padding-right: 16px; margin-right: 16px; border-right: 1px solid hsl(var(--foreground) / .1) }
+          .vz-navbar a.rounded-full, .vz-navbar > a { background: transparent !important; padding: 0 !important; font-size: 15px }
           html, body { overflow-x: clip }
           .vz-main { height: auto !important; min-height: 100svh; overflow: visible !important; overflow-x: clip !important }
           .vz-row { flex-direction: column; overflow: visible !important; padding-top: 32px !important; padding-bottom: 48px !important; gap: 36px }
@@ -519,7 +540,7 @@ const Vistazo = () => {
           ))}
         </h1>
         </div>
-        <div className={`vz-intro shrink-0 self-stretch md:self-auto flex items-center justify-between md:justify-start ${openP ? "gap-2" : "gap-6"} animate-[vz-fade_.8s_ease_.6s_both]`}>
+        <div className={`vz-navbar vz-intro shrink-0 self-stretch md:self-auto flex items-center justify-between md:justify-start ${openP ? "gap-2" : "gap-6"} animate-[vz-fade_.8s_ease_.6s_both]`}>
           {/* Work / On my own: the same row, other contents */}
           {openP && (
             // a round button, as tall as the "Get in touch" pill
@@ -574,7 +595,7 @@ const Vistazo = () => {
         style={{ scrollbarWidth: "none" } as CSSProperties}
       >
         {openP &&
-          caseCards(openP).map((c, idx) => (
+          caseCards(openP, lang).map((c, idx) => (
             <div
               key={c.key}
               className="vz-intro shrink-0 flex flex-col text-left h-full w-[var(--w-now)] animate-[vz-card_1.1s_cubic-bezier(.2,.8,.2,1)_both]"
