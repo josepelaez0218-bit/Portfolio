@@ -423,6 +423,14 @@ const Vistazo = () => {
     return p ? localizeProject(p, lang) : undefined;
   };
   const openP = open ? bySlug(open) : undefined;
+  // phones: once the page scrolls, the header stays on top in a compact form
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const on = () => setScrolled(window.scrollY > 24);
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, []);
   // height every picture gets in an open project: the row's inner height minus the paragraph above
   const [mediaH, setMediaH] = useState(0);
   useEffect(() => {
@@ -479,6 +487,10 @@ const Vistazo = () => {
         }
         /* Phones: the cards stack and the page scrolls normally */
         @media (max-width: 767px) {
+          .vz-head { position: sticky; top: 0; z-index: 40; background: hsl(var(--background)); padding-bottom: 12px; gap: 12px; transition: gap .3s }
+          .vz-head .vz-sub { display: block; max-height: 1.4em; transition: max-height .35s ease, opacity .25s ease }
+          .vz-head.vz-scrolled { gap: 8px }
+          .vz-head.vz-scrolled .vz-sub { max-height: 0; opacity: 0 }
           html, body { overflow-x: clip }
           .vz-main { height: auto !important; min-height: 100svh; overflow: visible !important; overflow-x: clip !important }
           .vz-row { flex-direction: column; overflow: visible !important; padding-top: 32px !important; padding-bottom: 48px !important; gap: 36px }
@@ -488,11 +500,11 @@ const Vistazo = () => {
         .vz-row { --w-now: 86vw } @media (min-width: 768px) { .vz-row { --w-now: ${SPAN} } } .vz-row::-webkit-scrollbar { display: none } @keyframes vz-rise { from { transform: translateY(105%) } to { transform: none } } @keyframes vz-fade { from { opacity: 0 } to { opacity: 1 } } @keyframes vz-card { from { opacity: 0; transform: translateX(80px) } to { opacity: 1; transform: none } } @media (prefers-reduced-motion: reduce) { .vz-intro, .vz-intro * { animation: none !important } } @keyframes vz-in { from { opacity: 0; transform: translateX(24px) } to { opacity: 1; transform: none } }`}</style>
 
       {/* Top: title left, one pill right */}
-      <header className="flex flex-col md:flex-row items-start justify-between gap-5 md:gap-6 px-4 pt-4">
+      <header className={`vz-head flex flex-col md:flex-row items-start justify-between gap-5 md:gap-6 px-4 pt-4 ${scrolled ? "vz-scrolled" : ""}`}>
         <div>
         <h1 className={`vz-intro font-display leading-[1.12] tracking-[-0.025em] ${TITLE_VARIANT}`}>
           {(openP && openItem?.intro ? [t.title.split("\n")[0], ...openItem.intro[lang]] : (openP ? t.caseTitle.replace("{name}", openP.title) : tab === "own" ? t.titleOwn : t.title).split("\n")).map((line, i) => (
-            <span key={`${open ?? tab}-${i}`} className="block overflow-hidden pb-[0.16em] -mb-[0.16em]">
+            <span key={`${open ?? tab}-${i}`} className={`block overflow-hidden pb-[0.16em] -mb-[0.16em] ${i > 0 ? "vz-sub" : ""}`}>
               <span className={`block animate-[vz-rise_1s_cubic-bezier(.2,.8,.2,1)_both] ${i > 0 ? "text-foreground/40" : ""}`} style={{ animationDelay: `${150 + i * 110}ms` }}>
                 {/* in a project, the name takes you back home */}
                 {i === 0 && openP ? (
