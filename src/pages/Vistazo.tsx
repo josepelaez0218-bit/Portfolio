@@ -171,6 +171,7 @@ const ITEMS: Item[] = [
     line: { en: "Turns any picture or video into a grid of dots.", es: "Convierte cualquier imagen o vídeo en una retícula de puntos." },
     img: "/perfil/bitmap.jpg",
     video: "/perfil/bitmap.mp4", // the tool turning a clip into dots, switching styles
+    loop: true, // always moving, no rest
     href: "https://bitmap-studio.netlify.app",
   },
 ];
@@ -325,6 +326,10 @@ const SECTION_MEDIA: Record<string, Redone[][]> = {
       {
         img: "https://cdn.sanity.io/images/2u19gait/production/e9f64233099b9875015ed85c119795dd8c450453-1231x692.png?w=1800", ratio: 1231 / 692,
         text: { en: "And its presentations, built from the same type, colour and shapes.", es: "Y sus presentaciones, con la misma tipografía, color y formas." },
+      },
+      {
+        img: "/perfil/ds-ctv.jpg", ratio: 1920 / 1080,
+        text: { en: "And its launches: the visual for CTV Pause Ads, with the product shown inside the brand.", es: "Y sus lanzamientos: la pieza de CTV Pause Ads, con el producto dentro de la marca." },
       },
       {
         img: "https://cdn.sanity.io/images/2u19gait/production/98b21fce4c613fdd382d786bf6fedb4db727223b-899x844.png?w=1600", ratio: 899 / 844,
