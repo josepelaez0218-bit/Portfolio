@@ -312,6 +312,27 @@ const SECTION_MEDIA: Record<string, Redone[][]> = {
     [{ img: "/perfil/tactica-board.jpg", ratio: 1.2 }], //   Problem: the board first
     [{ img: "/perfil/tactica-more.jpg", ratio: 1.2 }], //    Solution: progress, achievements, weak spots
   ],
+  // Design System: pictures regrouped so each caption describes what is shown
+  "seedtag-design-system": [
+    [{ img: "https://cdn.sanity.io/images/2u19gait/production/8984a1133ea77fbce7f00a4f12ed248f2a4d4b61-1059x1232.png?w=1600", ratio: 1059 / 1232 }],
+    [],
+    [
+      { video: "https://cdn.sanity.io/files/2u19gait/production/a89b8b06b097fd1c6e038c33254275a2d7b6a844.mp4", ratio: 16 / 9 },
+      {
+        img: "https://cdn.sanity.io/images/2u19gait/production/adca5603ea8602df48b636d8a0c346441196c0a3-1335x864.png?w=1800", ratio: 1335 / 864,
+        text: { en: "The same language reaches public surfaces: Seedtag Studio, the showcase for ad formats and templates.", es: "El mismo lenguaje llega a lo público: Seedtag Studio, el escaparate de formatos y plantillas." },
+      },
+      {
+        img: "https://cdn.sanity.io/images/2u19gait/production/e9f64233099b9875015ed85c119795dd8c450453-1231x692.png?w=1800", ratio: 1231 / 692,
+        text: { en: "And its presentations, built from the same type, colour and shapes.", es: "Y sus presentaciones, con la misma tipografía, color y formas." },
+      },
+      {
+        img: "https://cdn.sanity.io/images/2u19gait/production/98b21fce4c613fdd382d786bf6fedb4db727223b-899x844.png?w=1600", ratio: 899 / 844,
+        text: { en: "Mosaic, the creative suite, uses the same components for its scores and charts.", es: "Mosaic, la suite creativa, usa los mismos componentes para sus puntuaciones y gráficas." },
+      },
+    ],
+    [{ img: "https://cdn.sanity.io/images/2u19gait/production/e2189099a9cb2047977d72405c31a2c545b6dca2-1440x942.webp?w=1800", ratio: 1440 / 942 }],
+  ],
   // Buen Puerto + Vela: each Vela recording acts out the sentence above it
   "buen-puerto": [
     [{ video: "/perfil/bp-design.mp4", ratio: 1280 / 1000 }],
@@ -342,6 +363,11 @@ const SWAP: Record<string, { match: RegExp; video: string; poster?: string; rati
     { match: /event home/i, video: "/perfil/vela-inicio.mp4", poster: "/perfil/vela-inicio.jpg", ratio: 1220 / 1017 },
     { match: /event results/i, video: "/perfil/vela-result.mp4", poster: "/perfil/vela-result.jpg", ratio: 1220 / 1017 },
   ],
+};
+// Captions written for pictures whose own text was technical or missing (matched by asset id)
+const CAPTIONS: Record<string, L> = {
+  "8a8023bd": { en: "Every emotion got its own colour and icon, so a card reads at a glance.", es: "Cada emoción tiene su color y su icono, para que una tarjeta se lea de un vistazo." },
+  b81337f4: { en: "And one hub per event: invitation, registration and a QR pass for the door, with every guest in one table.", es: "Y un panel por evento: invitación, registro y pase QR para la puerta, con todos los invitados en una tabla." },
 };
 const caseCards = (p: SanityProject, lang: "en" | "es"): CaseCard[] => {
   const pic = (im: unknown, w = 1600) => urlForImage(im as never).width(w).auto("format").quality(82).url();
@@ -379,6 +405,10 @@ const caseCards = (p: SanityProject, lang: "en" | "es"): CaseCard[] => {
       ...(sec.video2Url ? [{ video: sec.video2Url }] : []),
     ];
     media.forEach((m, i) => out.push({ ...m, key: `s${si}-${i}`, label: sec.label, text: i === 0 ? text : ((m as { alt?: string }).alt ?? "") }));
+  });
+  out.forEach((c) => {
+    const id = Object.keys(CAPTIONS).find((k) => (c.img ?? c.video ?? "").includes(k));
+    if (id) c.text = CAPTIONS[id][lang];
   });
   return out;
 };
