@@ -311,7 +311,10 @@ const SECTION_MEDIA: Record<string, Redone[][]> = {
   // Táctica: one phone screen per card (no device frame, cropped only top or bottom), acting out its caption
   tactica: [
     [{ video: "/perfil/tactica-solve.mp4", img: "/perfil/tactica-solve.jpg", ratio: 1200 / 1070, pos: "top" }], //       puzzles at your level, one after another
-    [{ video: "/perfil/tactica-instant.mp4", img: "/perfil/tactica-instant.jpg", ratio: 1200 / 1070, pos: "top" }], //   open it and be solving within a second
+    [{
+      video: "/perfil/tactica-coach.mp4", img: "/perfil/tactica-coach.jpg", ratio: 1200 / 1070, pos: "bottom", //   a missed puzzle comes back, the coach says so in one line
+      text: { en: "Trainers bury the board under menus. Here a coach speaks in one line: the puzzle you missed last week comes back, with a clue.", es: "Los entrenadores entierran el tablero bajo menús. Aquí un entrenador habla en una línea: vuelve el problema que fallaste la semana pasada, con una pista." },
+    }],
     [
       { video: "/perfil/tactica-tabs.mp4", img: "/perfil/tactica-tabs.jpg", ratio: 1200 / 1070, pos: "bottom" }, //       the board first, four tabs do the rest
       {
