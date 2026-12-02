@@ -293,7 +293,7 @@ const LazyLoop = ({ src, poster, className = "" }: { src: string; poster?: strin
 };
 
 /** A project opened: the same row, its pictures with a short paragraph each */
-type CaseCard = { key: string; img?: string; video?: string; ratio?: number; label?: string; text: string; whole?: boolean };
+type CaseCard = { key: string; img?: string; video?: string; ratio?: number; label?: string; text: string; whole?: boolean; pos?: "top" | "bottom" };
 const ratioOf = (src: unknown): number | undefined => {
   const ref = (src as { asset?: { _ref?: string; _id?: string } })?.asset;
   const m = (ref?._ref ?? ref?._id ?? "").match(/-(\d+)x(\d+)-/);
@@ -306,20 +306,20 @@ const shortText = (t = "") => {
   return out;
 };
 // projects whose pictures were redone for this page: one composition per section, in order
-type Redone = { img?: string; video?: string; ratio: number; text?: L };
+type Redone = { img?: string; video?: string; ratio: number; text?: L; pos?: "top" | "bottom" };
 const SECTION_MEDIA: Record<string, Redone[][]> = {
   // Táctica: one phone screen per card (no device frame, cropped only top or bottom), acting out its caption
   tactica: [
-    [{ video: "/perfil/tactica-solve.mp4", img: "/perfil/tactica-solve.jpg", ratio: 1200 / 1070 }], //       puzzles at your level, one after another
-    [{ video: "/perfil/tactica-instant.mp4", img: "/perfil/tactica-instant.jpg", ratio: 1200 / 1070 }], //   open it and be solving within a second
+    [{ video: "/perfil/tactica-solve.mp4", img: "/perfil/tactica-solve.jpg", ratio: 1200 / 1070, pos: "top" }], //       puzzles at your level, one after another
+    [{ video: "/perfil/tactica-instant.mp4", img: "/perfil/tactica-instant.jpg", ratio: 1200 / 1070, pos: "top" }], //   open it and be solving within a second
     [
-      { video: "/perfil/tactica-tabs.mp4", img: "/perfil/tactica-tabs.jpg", ratio: 1200 / 1070 }, //       the board first, four tabs do the rest
+      { video: "/perfil/tactica-tabs.mp4", img: "/perfil/tactica-tabs.jpg", ratio: 1200 / 1070, pos: "bottom" }, //       the board first, four tabs do the rest
       {
-        video: "/perfil/tactica-theme.mp4", img: "/perfil/tactica-theme.jpg", ratio: 1200 / 1070,
+        video: "/perfil/tactica-theme.mp4", img: "/perfil/tactica-theme.jpg", ratio: 1200 / 1070, pos: "top",
         text: { en: "Light or dark, switched from your profile; the whole app follows, board included.", es: "Claro u oscuro, desde tu perfil; toda la app cambia, tablero incluido." },
       },
       {
-        video: "/perfil/tactica-win.mp4", img: "/perfil/tactica-win.jpg", ratio: 1200 / 1070,
+        video: "/perfil/tactica-win.mp4", img: "/perfil/tactica-win.jpg", ratio: 1200 / 1070, pos: "bottom",
         text: { en: "Every win counts: streaks, a daily challenge, leagues with friends and achievements that celebrate each milestone.", es: "Cada acierto cuenta: rachas, reto diario, ligas con amigos y logros que celebran cada hito." },
       },
       {
@@ -402,7 +402,7 @@ const caseCards = (p: SanityProject, lang: "en" | "es"): CaseCard[] => {
     const redone = SECTION_MEDIA[p.slug];
     if (redone) {
       (redone[si] ?? []).forEach((m, i) =>
-        out.push({ key: `s${si}-${i}`, img: m.img, video: m.video, ratio: m.ratio, label: sec.label, text: m.text ? m.text[lang] : i === 0 ? text : "" }),
+        out.push({ key: `s${si}-${i}`, img: m.img, video: m.video, ratio: m.ratio, pos: m.pos, label: sec.label, text: m.text ? m.text[lang] : i === 0 ? text : "" }),
       );
       return;
     }
@@ -698,7 +698,8 @@ const Vistazo = () => {
                   return (
                     <div className="flex-1 min-h-0 overflow-hidden rounded-[6px]">
                       {c.video ? (
-                        <LazyLoop src={c.video} className="w-full h-full object-cover" />
+                        // phones: crop only from the edge away from where the phone sits, so its top (or bottom) always shows
+                        <LazyLoop src={c.video} poster={c.img} className={`w-full h-full object-cover ${c.pos === "top" ? "object-top" : c.pos === "bottom" ? "object-bottom" : ""}`} />
                       ) : (
                         <img src={c.img} alt="" loading="lazy" draggable={false} className="w-full h-full object-cover" />
                       )}
