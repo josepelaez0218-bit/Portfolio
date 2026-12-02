@@ -308,10 +308,25 @@ const shortText = (t = "") => {
 // projects whose pictures were redone for this page: one composition per section, in order
 type Redone = { img?: string; video?: string; ratio: number; text?: L };
 const SECTION_MEDIA: Record<string, Redone[][]> = {
+  // Táctica: one phone screen per card (no device frame, cropped only top or bottom), acting out its caption
   tactica: [
-    [{ img: "/perfil/tactica-screens.jpg", ratio: 1.2 }], // Context: train, daily challenge, stats
-    [{ img: "/perfil/tactica-board.jpg", ratio: 1.2 }], //   Problem: the board first
-    [{ img: "/perfil/tactica-more.jpg", ratio: 1.2 }], //    Solution: progress, achievements, weak spots
+    [{ video: "/perfil/tactica-solve.mp4", img: "/perfil/tactica-solve.jpg", ratio: 1200 / 1070 }], //       puzzles at your level, one after another
+    [{ video: "/perfil/tactica-instant.mp4", img: "/perfil/tactica-instant.jpg", ratio: 1200 / 1070 }], //   open it and be solving within a second
+    [
+      { video: "/perfil/tactica-tabs.mp4", img: "/perfil/tactica-tabs.jpg", ratio: 1200 / 1070 }, //       the board first, four tabs do the rest
+      {
+        video: "/perfil/tactica-theme.mp4", img: "/perfil/tactica-theme.jpg", ratio: 1200 / 1070,
+        text: { en: "Light or dark, switched from your profile; the whole app follows, board included.", es: "Claro u oscuro, desde tu perfil; toda la app cambia, tablero incluido." },
+      },
+      {
+        video: "/perfil/tactica-win.mp4", img: "/perfil/tactica-win.jpg", ratio: 1200 / 1070,
+        text: { en: "Every win counts: streaks, a daily challenge, leagues with friends and achievements that celebrate each milestone.", es: "Cada acierto cuenta: rachas, reto diario, ligas con amigos y logros que celebran cada hito." },
+      },
+      {
+        video: "/perfil/tactica-expedicion.mp4", img: "/perfil/tactica-expedicion.jpg", ratio: 1200 / 1070,
+        text: { en: "Expedición, a roguelike mode: every enemy brings its own board, army and rule.", es: "Expedición, un modo roguelike: cada enemigo trae su propio tablero, su ejército y su regla." },
+      },
+    ],
   ],
   // Design System: pictures regrouped so each caption describes what is shown
   "seedtag-design-system": [
