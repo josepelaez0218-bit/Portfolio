@@ -387,9 +387,13 @@ const SWAP: Record<string, { match: RegExp; video: string; poster?: string; rati
     { match: /event results/i, video: "/perfil/vela-result.mp4", poster: "/perfil/vela-result.jpg", ratio: 1220 / 1017 },
   ],
 };
+// Static pictures replaced by an animation (matched by asset id)
+const ANIMATED: Record<string, { video: string; poster: string }> = {
+  "8a8023bd": { video: "/perfil/eq-emotions.mp4", poster: "/perfil/eq-emotions.jpg" }, // emotion wheel → colour → glow → badges pop
+};
 // Captions written for pictures whose own text was technical or missing (matched by asset id)
 const CAPTIONS: Record<string, L> = {
-  "8a8023bd": { en: "Every emotion got its own colour and icon, so a card reads at a glance.", es: "Cada emoción tiene su color y su icono, para que una tarjeta se lea de un vistazo." },
+  "eq-emotions": { en: "From a full emotion wheel to colour alone, then one badge per emotion: its own colour and icon, so a card reads at a glance.", es: "De una rueda completa de emociones al color, y de ahí a una insignia por emoción, con su color y su icono, para leer una tarjeta de un vistazo." },
   b81337f4: { en: "And one hub per event: invitation, registration and a QR pass for the door, with every guest in one table.", es: "Y un panel por evento: invitación, registro y pase QR para la puerta, con todos los invitados en una tabla." },
 };
 const caseCards = (p: SanityProject, lang: "en" | "es"): CaseCard[] => {
@@ -430,6 +434,9 @@ const caseCards = (p: SanityProject, lang: "en" | "es"): CaseCard[] => {
     media.forEach((m, i) => out.push({ ...m, key: `s${si}-${i}`, label: sec.label, text: i === 0 ? text : ((m as { alt?: string }).alt ?? "") }));
   });
   out.forEach((c) => {
+    // pictures replaced by an animation that tells the same thing
+    const sw = Object.keys(ANIMATED).find((k) => (c.img ?? "").includes(k));
+    if (sw) { c.video = ANIMATED[sw].video; c.img = ANIMATED[sw].poster; c.ratio = 1200 / 1070; }
     const id = Object.keys(CAPTIONS).find((k) => (c.img ?? c.video ?? "").includes(k));
     if (id) c.text = CAPTIONS[id][lang];
   });
