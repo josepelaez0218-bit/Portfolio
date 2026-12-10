@@ -843,6 +843,19 @@ const Vistazo = () => {
             >
               {inner}
             </div>
+          ) : it.href ? (
+            // a live piece: the whole card opens it (on phones the "View live" link can be clamped away)
+            <div
+              key={it.key}
+              role="link"
+              tabIndex={0}
+              onClick={() => window.open(it.href, "_blank", "noopener")}
+              onKeyDown={(e) => e.key === "Enter" && window.open(it.href, "_blank", "noopener")}
+              className={`${cls} cursor-pointer`}
+              style={style}
+            >
+              {inner}
+            </div>
           ) : (
             <div key={it.key} className={cls} style={style}>
               {inner}
