@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gesto — instrumento con las manos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+	:root {
+		--hud: rgba(255, 255, 255, 0.92);
+		--dim: rgba(255, 255, 255, 0.5);
+	}
+	* { box-sizing: border-box; }
+	html, body { margin: 0; height: 100%; background: #050505; color: var(--hud); overflow: hidden;
+		font: 12px/1.4 "JetBrains Mono", monospace; font-weight: 400; }
+	* { font-family: "JetBrains Mono", monospace; font-weight: 400; }
+	canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+	video { display: none; }
+	.hud { position: fixed; pointer-events: none; letter-spacing: 0.02em; background: #000; border-radius: 999px; padding: 6px 14px; }
+	#top { top: 16px; left: 18px; }
+	#top b { font-weight: 400; letter-spacing: 0.3em; }
+	#stats { top: 16px; right: 18px; text-align: right; color: var(--dim); border-radius: 16px; }
+	#legend { bottom: 16px; left: 18px; color: var(--dim); }
+	#legend span { color: var(--hud); }
+	#hint { align-self: center; padding: 0 10px 0 12px; color: #fff; }
+	#controls { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; padding: 6px;
+		border-radius: 999px; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.22);
+		-webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);
+		box-shadow: inset 0 1px 0 rgba(255,255,255,0.18); }
+	button, select { font: inherit; color: var(--hud); background: #000; border: 0;
+		padding: 7px 14px; cursor: pointer; border-radius: 999px; -webkit-appearance: none; appearance: none; }
+	select { padding-right: 14px; }
+	button:hover, select:hover { color: #fff; background: #1a1a1a; }
+	button.on { color: #000; background: #fff; }
+	button.on:hover { color: #000; background: #fff; }
+	#start { position: fixed; inset: 0; display: grid; place-items: center; background: #050505; z-index: 5; }
+	#start .box { background: #000; border-radius: 24px; padding: 28px 30px; max-width: 460px; }
+	#start h1 { font-size: 13px; letter-spacing: 0.3em; margin: 0 0 14px; font-weight: 400; }
+	#start p { color: var(--dim); margin: 0 0 10px; }
+	#start p span { color: var(--hud); }
+	#start button { margin-top: 10px; padding: 10px 18px; background: #000; color: #fff; border: 1px solid #333; }
+	#status { margin-top: 12px; color: #fff; min-height: 1.4em; }
+</style>
+</head>
+<body>
+<video id="video" playsinline muted></video>
+<canvas id="stage"></canvas>
+
+
+
+
+<div id="controls">
+	<span id="hint" hidden>click anywhere for sound</span>
+	<select id="key" title="Key"></select>
+	<select id="scale" title="Scale"></select>
+	<button id="recBtn" title="Record a video with sound (R)">rec</button>
+</div>
+
+<div id="start">
+	<div class="box">
+		<h1>GESTO</h1>
+		<p>An instrument you play with your hands in front of the camera. Everything runs in this browser: the image never leaves your computer.</p>
+		<p><span>Pinch</span> thumb with index, middle, ring or pinky: each finger plays one chord of the key.</p>
+		<p><span>Both hands</span>: the distance between them opens the filter. Make a <span>frame</span> with thumbs and fingers to bring in the pad: the last finger you pinched draws the frame and picks one of four chords of the key.</p>
+		<button id="go">Start camera and sound</button>
+		<div id="status"></div>
+	</div>
+</div>
+
+<script type="module">
+import { HandLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+
+const video = document.getElementById("video");
+const canvas = document.getElementById("stage");
+const ctx = canvas.getContext("2d");
+const statsEl = document.getElementById("stats");
+const statusEl = document.getElementById("status");
+
+// ---------------------------------------------------------------------------------------------
+// Sonido (Web Audio, sin librerías): notas FM tipo campana → filtro → delay a tempo + reverb.
+let audio = null;
+const params = { bpm: 100, scale: [0, 3, 5, 7, 10], muted: false, showCam: true, frameStyle: "stairs", root: 9, mode: "minor" };
+
+function makeImpulse(ac, seconds) {
+	const len = Math.floor(ac.sampleRate * seconds);
+	const buf = ac.createBuffer(2, len, ac.sampleRate);
+	for (let ch = 0; ch < 2; ch++) {
+		const d = buf.getChannelData(ch);
+		for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
+	}
+	return buf;
+}
+
+function initAudio() {
+	const ac = new AudioContext({ latencyHint: "interactive" });
+	const master = ac.createGain(); master.gain.value = 0.8;
+	const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
+	const filter = ac.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 2400; filter.Q.value = 0.8;
+	const dry = ac.createGain(); dry.gain.value = 0.75;
+	const delay = ac.createDelay(2); delay.delayTime.value = 60 / params.bpm * 0.75;
+	const fb = ac.createGain(); fb.gain.value = 0.38;
+	const delayTone = ac.createBiquadFilter(); delayTone.type = "lowpass"; delayTone.frequency.value = 3000;
+	const delayOut = ac.createGain(); delayOut.gain.value = 0.32;
+	const verb = ac.createConvolver(); verb.buffer = makeImpulse(ac, 3.2);
+	const verbOut = ac.createGain(); verbOut.gain.value = 0.45;
+	filter.connect(dry).connect(comp);
+	filter.connect(delay); delay.connect(delayTone).connect(fb).connect(delay); delayTone.connect(delayOut).connect(comp);
+	filter.connect(verb).connect(verbOut).connect(comp);
+	delayOut.connect(verb);
+	comp.connect(master).connect(ac.destination);
+
+	// Pad: dos sierras desafinadas por un paso bajo; sube con el marco de las dos manos.
+	const padFilter = ac.createBiquadFilter(); padFilter.type = "lowpass"; padFilter.frequency.value = 500; padFilter.Q.value = 2;
+	const padGain = ac.createGain(); padGain.gain.value = 0;
+	const padOsc = [45, 52, 57, 60].flatMap((n, k) => [-7, 7].map(c => {
+		const o = ac.createOscillator(); o.type = "sawtooth";
+		o.frequency.value = 440 * Math.pow(2, (n - 69) / 12); o.detune.value = c + k * 2;
+		o.connect(padFilter); o.start(); return o;
+	}));
+	const padPan = ac.createStereoPanner();
+	// Trémolo: un LFO mueve el volumen del pad; su profundidad la da el giro de las manos.
+	const trem = ac.createGain(); trem.gain.value = 1;
+	const lfo = ac.createOscillator(); lfo.frequency.value = 5;
+	const lfoDepth = ac.createGain(); lfoDepth.gain.value = 0;
+	lfo.connect(lfoDepth).connect(trem.gain); lfo.start();
+	padFilter.connect(padGain).connect(trem).connect(padPan).connect(filter);
+	const recDest = ac.createMediaStreamDestination();  // salida para grabar (el sonido directo, sin altavoces)
+	master.connect(recDest);
+	audio = { ac, master, filter, delay, fb, delayOut, verbOut, padFilter, padGain, padPan, padOsc, recDest, lfo, lfoDepth };
+}
+
+function midiHz(n) { return 440 * Math.pow(2, (n - 69) / 12); }
+
+function playNote(midi, velocity, pan) {
+	if (!audio || params.muted) return;
+	const { ac, filter } = audio;
+	const t = ac.currentTime;
+	const f = midiHz(midi);
+	const carrier = ac.createOscillator(); carrier.type = "sine"; carrier.frequency.value = f;
+	const mod = ac.createOscillator(); mod.type = "sine"; mod.frequency.value = f * 3.5;
+	const modGain = ac.createGain();
+	modGain.gain.setValueAtTime(f * 2.2 * velocity, t);
+	modGain.gain.exponentialRampToValueAtTime(f * 0.05, t + 0.9);
+	mod.connect(modGain).connect(carrier.frequency);
+	const sub = ac.createOscillator(); sub.type = "triangle"; sub.frequency.value = f / 2;
+	const subGain = ac.createGain(); subGain.gain.value = 0.25;
+	const env = ac.createGain();
+	const decay = midi < 64 ? 2.4 : 1.8;
+	env.gain.setValueAtTime(0.0001, t);
+	env.gain.exponentialRampToValueAtTime(0.22 * velocity, t + 0.006);
+	env.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+	const panner = ac.createStereoPanner(); panner.pan.value = Math.max(-1, Math.min(1, pan));
+	carrier.connect(env); sub.connect(subGain).connect(env);
+	env.connect(panner).connect(filter);
+	for (const o of [carrier, mod, sub]) { o.start(t); o.stop(t + decay + 0.05); }
+}
+
+function setBpm(bpm) {
+	params.bpm = bpm;
+	if (audio) audio.delay.delayTime.setTargetAtTime(60 / bpm * 0.75, audio.ac.currentTime, 0.05);  // corchea con puntillo
+}
+
+// ---------------------------------------------------------------------------------------------
+// Visión: manos con MediaPipe (en el navegador).
+let landmarker = null;
+async function initVision() {
+	statusEl.textContent = "loading hand model…";
+	const files = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+	const options = {
+		baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task", delegate: "GPU" },
+		runningMode: "VIDEO", numHands: 2,
+		minHandDetectionConfidence: 0.45, minHandPresenceConfidence: 0.45, minTrackingConfidence: 0.45,
+	};
+	try { landmarker = await HandLandmarker.createFromOptions(files, options); }
+	catch (e) { options.baseOptions.delegate = "CPU"; landmarker = await HandLandmarker.createFromOptions(files, options); }
+}
+
+async function initCamera() {
+	statusEl.textContent = "asking for the camera…";
+	const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" }, audio: false });
+	video.srcObject = stream;
+	await video.play();
+}
+
+// ---------------------------------------------------------------------------------------------
+// Estado del juego: pellizcos, rastros (cajas con número unidas por líneas), marco.
+const CONNECTIONS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+const TIPS = [8, 12, 16, 20];
+const pinchState = { low: [false, false, false, false], high: [false, false, false, false] };
+// El dedo que dibuja el marco central (0 índice, 1 corazón, 2 anular, 3 meñique): el último que
+// has juntado con el pulgar. Cada dedo es un acorde distinto del pad.
+let frameFinger = 0;
+let chordSwell = 0;  // golpe del acorde al pinzar (1 → 0 en ~2 s)
+// Tonalidad: tónica (0 = C … 11 = B) y modo. Las notas de los dedos son la pentatónica de la
+// tonalidad (siempre suena bien) y cada dedo del marco es un acorde de la tonalidad.
+const NOTE_NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+const keyOffset = () => ((params.root - 9 + 18) % 12) - 6;  // lo más cerca posible de A (-6..+5)
+const CHORDS = {
+	minor: [[0, "m", [0, 7, 12, 15]], [8, "", [-4, 3, 8, 12]], [3, "", [3, 7, 10, 15]], [10, "", [-2, 5, 10, 14]]],  // i VI III VII
+	major: [[0, "", [0, 7, 12, 16]], [5, "", [5, 9, 12, 17]], [7, "", [-5, 2, 7, 11]], [9, "m", [-3, 4, 9, 12]]],    // I IV V vi
+	dorian: [[0, "m", [0, 7, 12, 15]], [5, "", [5, 9, 12, 17]], [3, "", [3, 7, 10, 15]], [10, "", [-2, 5, 10, 14]]], // i IV III VII
+};
+function chordFor(f) {
+	const [deg, q, iv] = CHORDS[params.mode][f];
+	return [NOTE_NAMES[(params.root + deg) % 12] + q, iv.map(n => 45 + keyOffset() + n)];
+}
+const traces = [];       // { x, y, size, id, born, note, img }
+let traceId = 3891;
+const noteName = n => NOTE_NAMES[n % 12] + (Math.floor(n / 12) - 1);
+let frameArea = 0, handsDistance = -1;
+// Los dos lados del marco: el izquierdo (pulgar–dedo de la mano izquierda) es la reverb, el derecho
+// el eco; inclinar la figura (un lado más alto que el otro) lleva el sonido hacia ese lado.
+let sideL = -1, sideR = -1, tilt = 0;
+let handTurn = 0;  // giro de las manos respecto a la vertical (0 recta … 1 tumbada) → trémolo
+let fps = 0, lastFrameT = performance.now();
+
+// Offscreen para recortes del vídeo (rastros) y el semitono del marco.
+const grab = document.createElement("canvas");
+const grabCtx = grab.getContext("2d", { willReadFrequently: true });
+
+function resize() {
+	const dpr = Math.min(2, window.devicePixelRatio || 1);
+	canvas.width = Math.floor(innerWidth * dpr);
+	canvas.height = Math.floor(innerHeight * dpr);
+	ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+addEventListener("resize", resize);
+resize();
+
+// Dónde se dibuja el vídeo (cubre la pantalla, en espejo) y paso de coordenadas de la mano a pantalla.
+function videoRect() {
+	const vw = video.videoWidth || 1280, vh = video.videoHeight || 720;
+	const s = Math.max(innerWidth / vw, innerHeight / vh);
+	const w = vw * s, h = vh * s;
+	return { x: (innerWidth - w) / 2, y: (innerHeight - h) / 2, w, h, s };
+}
+function toScreen(p, r) { return { x: r.x + (1 - p.x) * r.w, y: r.y + p.y * r.h }; }  // espejo: como un espejo de verdad
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+// La nota de cada dedo: índice, corazón, anular y meñique son los grados 1-4 de la escala (la mano
+// derecha empieza un grado más arriba); la altura de la mano suma octavas (0, +1, +2).
+function NoteFor(side, f, octave) {
+	const base = (side === "low" ? 57 : 69) + keyOffset();  // alrededor de A3 / A4 (más graves no se oyen en el portátil)
+	const scaleLen = params.scale.length;
+	const degree = f + (side === "low" ? 0 : 1) + octave * scaleLen;
+	return base + params.scale[degree % scaleLen] + 12 * Math.floor(degree / scaleLen);
+}
+
+function handleHand(lm, r, side) {
+	const pts = lm.map(p => toScreen(p, r));
+	const scale = dist(pts[0], pts[9]) || 1;  // tamaño de la mano (muñeca → nudillo del medio)
+	const state = pinchState[side];
+	const palmY = (pts[0].y + pts[9].y) / 2;
+	const octave = palmY < innerHeight * 0.33 ? 2 : palmY < innerHeight * 0.66 ? 1 : 0;
+	pts.notes = [0, 1, 2, 3].map(f => NoteFor(side, f, octave));
+	pts.octave = octave;
+	for (let f = 0; f < 4; f++) {
+		const ratio = dist(pts[4], pts[TIPS[f]]) / scale;
+		if (!state[f] && ratio < 0.28) {
+			state[f] = true;
+			frameFinger = f;
+			const at = { x: (pts[4].x + pts[TIPS[f]].x) / 2, y: (pts[4].y + pts[TIPS[f]].y) / 2 };
+			chordSwell = 1;  // sin campana: el pinzamiento hace sonar el acorde de ese dedo
+			spawnTrace(at, r, chordFor(f)[0], scale);
+		} else if (state[f] && ratio > 0.42) {
+			state[f] = false;
+		}
+	}
+	return pts;
+}
+
+function spawnTrace(at, r, label, handScale) {
+	const size = Math.max(30, Math.min(96, handScale * (0.4 + Math.random() * 0.5)));
+	traces.push({ x: at.x, y: at.y, size, id: traceId++, born: performance.now(), note: label });
+	if (traces.length > 28) traces.shift();
+}
+
+// ---------------------------------------------------------------------------------------------
+// Dibujo
+function drawBackgroundGrid() {
+	ctx.fillStyle = "rgba(255,255,255,0.13)";
+	for (let y = 12; y < innerHeight; y += 18)
+		for (let x = 12; x < innerWidth; x += 18) ctx.fillRect(x, y, 1.2, 1.2);
+}
+
+function drawHand(pts, side) {
+	ctx.lineWidth = 1;
+	ctx.strokeStyle = "rgba(255,255,255,0.55)";
+	ctx.beginPath();
+	for (const [a, b] of CONNECTIONS) { ctx.moveTo(pts[a].x, pts[a].y); ctx.lineTo(pts[b].x, pts[b].y); }
+	ctx.stroke();
+	ctx.fillStyle = "#fff";
+	for (const p of pts) { ctx.beginPath(); ctx.arc(p.x, p.y, 2.6, 0, Math.PI * 2); ctx.fill(); }
+	// Cajas en las yemas con su dedo dentro (como el rastreo de la referencia).
+	const state = pinchState[side];
+	for (let f = 0; f < 4; f++) {
+		const tip = pts[TIPS[f]], prev = pts[TIPS[f] - 1], prev2 = pts[TIPS[f] - 2];
+		const s = 30;
+		ctx.strokeStyle = "#fff";
+		ctx.lineWidth = state[f] ? 3 : 1;
+		ctx.strokeRect(tip.x - s / 2, tip.y - s / 2, s, s);
+		ctx.beginPath(); ctx.moveTo(prev2.x, prev2.y); ctx.lineTo(prev.x, prev.y); ctx.lineTo(tip.x, tip.y); ctx.stroke();
+		// La nota que da este dedo, encima de su yema (amarilla mientras suena).
+		pill(chordFor(f)[0], tip.x - 12, tip.y - s / 2 - 14, "#fff");
+	}
+	const thumb = pts[4];
+	ctx.strokeStyle = "rgba(255,255,255,0.9)"; ctx.lineWidth = 1;
+	ctx.strokeRect(thumb.x - 15, thumb.y - 15, 30, 30);
+
+}
+
+function drawTraces(now) {
+	// Líneas entre cada rastro y los dos anteriores: la constelación.
+	for (let i = 0; i < traces.length; i++) {
+		const t = traces[i];
+		const life = 1 - (now - t.born) / 7000;
+		if (life <= 0) continue;
+		for (let k = 1; k <= 2 && i - k >= 0; k++) {
+			const o = traces[i - k];
+			ctx.strokeStyle = `rgba(255,255,255,${0.55 * life})`;
+			ctx.lineWidth = 1;
+			ctx.beginPath(); ctx.moveTo(t.x, t.y); ctx.lineTo(o.x, o.y); ctx.stroke();
+		}
+	}
+	for (const t of traces) {
+		const age = now - t.born, life = 1 - age / 7000;
+		if (life <= 0) continue;
+		const grow = Math.min(1, age / 160);
+		const s = t.size * (0.6 + 0.4 * grow);
+		ctx.globalAlpha = life;
+		ctx.strokeStyle = "#fff"; ctx.lineWidth = 1;
+		ctx.strokeRect(t.x - s / 2, t.y - s / 2, s, s);
+		ctx.fillStyle = "#fff";
+		ctx.fillText(String(t.id), t.x - s / 2 + 4, t.y - s / 2 + 12);
+		pill(t.note, t.x + s / 2 + 10, t.y + s / 2 - 4, "#fff");
+		ctx.globalAlpha = 1;
+	}
+	while (traces.length && now - traces[0].born > 7000) traces.shift();
+}
+
+// Marco entre las dos manos (pulgares e índices): dentro, la imagen hecha bitmap con los estilos de
+// Bitmap Studio (Escalera o píxel en blanco y negro); su tamaño sube el pad.
+// Escalera (Bitmap Studio) sin el semitono de arriba: glifos cada vez más grandes hacia abajo.
+const STAIRS = [
+	{ h: 0.442, cols: 72 },
+	{ h: 0.243, cols: 46 },
+	{ h: 0.315, cols: 32 },
+];
+const GLIFOS = [["smallDot", 0.35], ["plus", 0.6], ["ring", 0.75], ["triangle", 0.8], ["plus", 1], ["dot", 0.85]];  // de luz… a más luz
+
+const FRAME_STYLES = {
+	pixel: {  // píxeles cuadrados en blanco y negro, con tramado (como el bitmap de Bruma y WOODS)
+		bg: "#000000", contrast: 1.35, byColor: false, pixels: true,
+		levels: [["pixel", 1, "#000000"], ["pixel", 1, "#000000"], ["pixel", 1, "#ffffff"], ["pixel", 1, "#ffffff"]],
+	},
+};
+const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+for (const st of Object.values(FRAME_STYLES)) st.rgb = st.levels.map(l => hexRgb(l[2]));
+
+function glyph(type, cx, cy, size, color, bg) {
+	const r = size / 2, lw = Math.max(0.6, size * 0.13);
+	const circle = (rad, fill, stroke, w) => { ctx.beginPath(); ctx.arc(cx, cy, Math.max(0.1, rad), 0, Math.PI * 2); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = w; ctx.stroke(); } };
+	switch (type) {
+		case "smallDot": return circle(r * 0.38, color);
+		case "triangle": { const hh = r * 0.9; ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(cx, cy - hh); ctx.lineTo(cx + r, cy + hh * 0.85); ctx.lineTo(cx - r, cy + hh * 0.85); ctx.closePath(); return ctx.fill(); }
+		case "pixel": ctx.fillStyle = color; return ctx.fillRect(cx - r, cy - r, size, size);
+		case "dot": return circle(r, color);
+		case "ring": return circle(r - lw / 2, null, color, lw);
+		case "target": circle(r - lw / 2, null, color, lw); return circle(r * 0.3, color);
+		case "coin": circle(r, color); circle(r * 0.68, null, bg, lw * 0.7); return circle(r * 0.16, bg);
+		case "tile": ctx.fillStyle = color; ctx.fillRect(cx - r, cy - r, size, size); ctx.strokeStyle = bg; ctx.lineWidth = lw * 0.5; return ctx.strokeRect(cx - r, cy - r, size, size);
+		case "plus": ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(cx - r, cy); ctx.lineTo(cx + r, cy); ctx.moveTo(cx, cy - r); ctx.lineTo(cx, cy + r); return ctx.stroke();
+		case "vlines": ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.beginPath(); for (const k of [-0.66, 0, 0.66]) { ctx.moveTo(cx + k * r, cy - r); ctx.lineTo(cx + k * r, cy + r); } return ctx.stroke();
+	}
+}
+
+// Lee el trozo de vídeo bajo un rectángulo de pantalla a cols×rows celdas (brillo 0..1, con contraste).
+function sampleLum(x, y, w, h, cols, rows, r, contrast) {
+	grab.width = cols; grab.height = rows;
+	const vx0 = (1 - (x + w - r.x) / r.w) * video.videoWidth, vy0 = ((y - r.y) / r.h) * video.videoHeight;
+	grabCtx.save();
+	grabCtx.translate(cols, 0); grabCtx.scale(-1, 1);
+	grabCtx.drawImage(video, vx0, vy0, w / r.s, h / r.s, 0, 0, cols, rows);
+	grabCtx.restore();
+	const d = grabCtx.getImageData(0, 0, cols, rows).data;
+	const out = new Float32Array(cols * rows);
+	for (let i = 0; i < out.length; i++) {
+		const lum = (d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11) / 255;
+		out[i] = Math.min(1, Math.max(0, (lum - 0.5) * contrast + 0.5));
+	}
+	return out;
+}
+
+function drawStairs(x0, y0, w, h, r) {
+	ctx.fillStyle = "#000";
+	ctx.fillRect(x0, y0, w, h);
+	let y = y0;
+	for (const band of STAIRS) {
+		const bh = band.h * h;
+		const cell = w / band.cols;
+		const rows = Math.max(1, Math.ceil(bh / cell));
+		const lum = sampleLum(x0, y, w, rows * cell, band.cols, rows, r, 1.3);
+		ctx.save();
+		ctx.beginPath(); ctx.rect(x0, y, w, bh); ctx.clip();
+		for (let j = 0; j < rows; j++)
+			for (let i = 0; i < band.cols; i++) {
+				const ink = lum[j * band.cols + i];  // invertido: más luz = más tinta
+				const cx = x0 + (i + 0.5) * cell, cy = y + (j + 0.5) * cell;
+				if (band.halftone) {
+					if (ink < 0.02) continue;
+					ctx.fillStyle = "#fff";
+					ctx.beginPath(); ctx.arc(cx, cy, cell * Math.sqrt(ink) * 0.71, 0, Math.PI * 2); ctx.fill();
+				} else {
+					const [type, size] = GLIFOS[Math.min(GLIFOS.length - 1, Math.round(ink * (GLIFOS.length - 1)))];
+					glyph(type, cx, cy, cell * 0.78 * size, "#fff", "#000");
+				}
+			}
+		ctx.restore();
+		y += bh;
+	}
+}
+
+function drawFrame(left, right, r) {
+	const tip = TIPS[frameFinger];
+	const corners = [left[4], left[tip], right[4], right[tip]];
+	const unit = innerHeight * 0.45;
+	sideL = Math.min(1, dist(left[4], left[tip]) / unit);
+	sideR = Math.min(1, dist(right[4], right[tip]) / unit);
+	const midL = (left[4].y + left[tip].y) / 2, midR = (right[4].y + right[tip].y) / 2;
+	tilt = Math.max(-1, Math.min(1, (midR - midL) / (innerHeight * 0.25)));  // >0: lado izquierdo más alto
+	const minX = Math.min(...corners.map(p => p.x)), maxX = Math.max(...corners.map(p => p.x));
+	const minY = Math.min(...corners.map(p => p.y)), maxY = Math.max(...corners.map(p => p.y));
+	const w = maxX - minX, h = maxY - minY;
+	frameArea = Math.min(1, (w * h) / (innerWidth * innerHeight * 0.35));
+	if (w < 60 || h < 40 || !video.videoWidth) return;
+	const st = FRAME_STYLES[params.frameStyle] || FRAME_STYLES.pixel;  // stairs se dibuja aparte
+	const cell = st.pixels ? 8 : 12;
+	// La forma real: los cuatro dedos, en orden alrededor de su centro (si una mano está más abierta,
+	// ese lado es más alto).
+	const cx0 = corners.reduce((a, p) => a + p.x, 0) / 4, cy0 = corners.reduce((a, p) => a + p.y, 0) / 4;
+	const quad = [...corners].sort((a, b) => Math.atan2(a.y - cy0, a.x - cx0) - Math.atan2(b.y - cy0, b.x - cx0));
+	ctx.save();
+	ctx.beginPath();
+	quad.forEach((p, k) => (k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+	ctx.closePath();
+	ctx.clip();
+	if (params.frameStyle === "stairs") {
+		drawStairs(minX, minY, w, h, r);
+		ctx.restore();
+		ctx.fillStyle = "#fff";
+		for (const p of corners) { ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI * 2); ctx.fill(); }
+		return;
+	}
+	const cols = Math.max(1, Math.floor(w / cell)), rows = Math.max(1, Math.floor(h / cell));
+	grab.width = cols; grab.height = rows;
+	// El mismo trozo del vídeo (en espejo) reducido a una celda por punto.
+	const vx0 = (1 - (minX + cols * cell - r.x) / r.w) * video.videoWidth, vy0 = ((minY - r.y) / r.h) * video.videoHeight;
+	grabCtx.save();
+	grabCtx.translate(cols, 0); grabCtx.scale(-1, 1);
+	grabCtx.drawImage(video, vx0, vy0, (cols * cell) / r.s, (rows * cell) / r.s, 0, 0, cols, rows);
+	grabCtx.restore();
+	const data = grabCtx.getImageData(0, 0, cols, rows).data;
+	ctx.fillStyle = st.bg;
+	ctx.fillRect(minX, minY, cols * cell, rows * cell);
+	const L = st.levels.length;
+	const bayer = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+	for (let y = 0; y < rows; y++)
+		for (let x = 0; x < cols; x++) {
+			const i = (y * cols + x) * 4;
+			const cr = (data[i] - 128) * st.contrast + 128, cg = (data[i + 1] - 128) * st.contrast + 128, cb = (data[i + 2] - 128) * st.contrast + 128;
+			let level;
+			if (st.byColor) {
+				let bd = Infinity;
+				for (let p = 0; p < L; p++) {
+					const [pr, pg, pb] = st.rgb[p];
+					const d = (cr - pr) ** 2 * 0.3 + (cg - pg) ** 2 * 0.59 + (cb - pb) ** 2 * 0.11;
+					if (d < bd) { bd = d; level = p; }
+				}
+			} else {
+				const lum = Math.min(1, Math.max(0, (cr * 0.3 + cg * 0.59 + cb * 0.11) / 255));
+				const dither = st.pixels ? (bayer[y & 3][x & 3] / 16 - 0.5) : 0;
+				level = Math.min(L - 1, Math.max(0, Math.round(lum * (L - 1) + dither)));
+			}
+			const [type, size, color] = st.levels[level];
+			if (type !== "none") glyph(type, minX + x * cell + cell / 2, minY + y * cell + cell / 2, (st.pixels ? cell : cell * 0.92) * size, color, st.bg);
+		}
+	ctx.restore();
+	ctx.fillStyle = "#fff";
+	for (const p of corners) { ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, Math.PI * 2); ctx.fill(); }
+}
+
+// Los lados del marco, más gruesos cuanto más efecto, con su nombre.
+function drawSides(left, right) {
+	const tip = TIPS[frameFinger];
+	ctx.font = "12px \"JetBrains Mono\", monospace";
+	for (const [a, b, v, name, dx] of [[left[4], left[tip], sideL, "reverb", -76], [right[4], right[tip], sideR, "echo", 16]]) {
+		ctx.strokeStyle = "#fff"; ctx.lineWidth = 1 + v * 5;
+		ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+		pill(`${name} ${Math.round(v * 100)}`, (a.x + b.x) / 2 + dx, (a.y + b.y) / 2, "#fff");
+	}
+}
+
+// Giro de una mano: ángulo de muñeca → nudillo del corazón respecto a la vertical (0..1).
+function turnOf(pts) {
+	const a = Math.atan2(pts[9].x - pts[0].x, pts[0].y - pts[9].y);  // 0 = dedos hacia arriba
+	return Math.min(1, Math.max(0, (Math.abs(a) - 0.25) / 1.1));     // un poco de margen al estar recta
+}
+
+// Etiqueta sobre la imagen: solo texto, con una sombra suave para leerse sobre la cámara.
+function pill(text, x, y, color = "#fff") {
+	ctx.save();
+	ctx.shadowColor = "rgba(0,0,0,0.6)"; ctx.shadowBlur = 4;
+	ctx.fillStyle = color;
+	ctx.fillText(text, x, y + 1);
+	ctx.restore();
+}
+
+function drawDistance(a, b) {
+	ctx.strokeStyle = "rgba(255,255,255,0.9)"; ctx.lineWidth = 1.2;
+	ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+	ctx.fillStyle = "#fff";
+	for (const p of [a, b]) { ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, Math.PI * 2); ctx.fill(); }
+	const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+	ctx.font = "15px \"JetBrains Mono\", monospace";
+	pill(`distance ${handsDistance.toFixed(2)}`, mx - 60, my - 16);
+	ctx.font = "12px \"JetBrains Mono\", monospace";
+}
+
+// ---------------------------------------------------------------------------------------------
+// Para las pruebas automáticas (manos simuladas).
+window.__gesto = { traces, pinchState, get frameFinger() { return frameFinger; }, get frameArea() { return frameArea; }, get handsDistance() { return handsDistance; }, get fx() { return { sideL, sideR, tilt, handTurn }; } };
+
+let lastVideoTime = -1;
+function loop() {
+	const now = performance.now();
+	fps = fps * 0.9 + (1000 / Math.max(1, now - lastFrameT)) * 0.1;
+	lastFrameT = now;
+	ctx.font = "12px \"JetBrains Mono\", monospace";
+	ctx.fillStyle = "#050505";
+	ctx.fillRect(0, 0, innerWidth, innerHeight);
+	const r = videoRect();
+	if (params.showCam && video.videoWidth) {
+		ctx.save();
+		ctx.translate(r.x + r.w, r.y); ctx.scale(-1, 1);
+		ctx.drawImage(video, 0, 0, r.w, r.h);
+		ctx.restore();
+	}
+	drawBackgroundGrid();
+
+	let hands = [];
+	if (landmarker && video.readyState >= 2 && video.currentTime !== lastVideoTime) {
+		lastVideoTime = video.currentTime;
+		const res = landmarker.detectForVideo(video, now);
+		hands = res.landmarks || [];
+		loop.lastHands = hands;
+	} else {
+		hands = loop.lastHands || [];
+	}
+
+	if (Array.isArray(window.__fakeHands)) hands = window.__fakeHands;  // pruebas sin cámara
+	// Lado de cada mano por su posición en pantalla (izquierda = graves).
+	const screenHands = hands.map(lm => ({ lm, cx: 1 - lm[9].x })).sort((a, b) => a.cx - b.cx);
+	let low = null, high = null;
+	if (screenHands.length === 2) { low = screenHands[0]; high = screenHands[1]; }
+	else if (screenHands.length === 1) { if (screenHands[0].cx < 0.5) low = screenHands[0]; else high = screenHands[0]; }
+	if (!low) pinchState.low.fill(false);
+	if (!high) pinchState.high.fill(false);
+	const lowPts = low ? handleHand(low.lm, r, "low") : null;
+	const highPts = high ? handleHand(high.lm, r, "high") : null;
+
+	frameArea = 0;
+	handsDistance = -1;
+	sideL = sideR = -1; tilt = 0;
+	if (lowPts && highPts) {
+		drawFrame(lowPts, highPts, r);
+		const a = { x: (lowPts[0].x + lowPts[9].x) / 2, y: (lowPts[0].y + lowPts[9].y) / 2 };
+		const b = { x: (highPts[0].x + highPts[9].x) / 2, y: (highPts[0].y + highPts[9].y) / 2 };
+		handsDistance = Math.min(1, dist(a, b) / innerWidth);
+		drawDistance(a, b);
+	}
+	if (lowPts) drawHand(lowPts, "low");
+	if (highPts) drawHand(highPts, "high");
+	{
+		const turns = [lowPts, highPts].filter(Boolean).map(turnOf);
+		handTurn = turns.length ? Math.max(...turns) : 0;
+		if (handTurn > 0.05) {  // un aviso pequeño junto a la mano más girada
+			const h = [lowPts, highPts].filter(Boolean).sort((a, b) => turnOf(b) - turnOf(a))[0];
+			ctx.font = "12px \"JetBrains Mono\", monospace";
+			pill(`tremolo ${Math.round(handTurn * 100)}`, h[0].x + 16, h[0].y + 22, "#fff");
+		}
+	}
+	if (sideL >= 0 && lowPts && highPts) drawSides(lowPts, highPts);
+	if (frameArea > 0 && lowPts) {  // nombre del acorde junto al dedo que dibuja el marco
+		const tp = lowPts[TIPS[frameFinger]];
+		ctx.font = "15px \"JetBrains Mono\", monospace";
+		pill(chordFor(frameFinger)[0], tp.x - 40, tp.y - 22, "#fff");
+	}
+	drawTraces(now);
+
+	// Sonido continuo: filtro con la distancia, pad con el marco.
+	if (audio) {
+		const t = audio.ac.currentTime;
+		const cutoff = handsDistance >= 0 ? 250 * Math.pow(2, handsDistance * 6.5) : 2400;
+		audio.filter.frequency.setTargetAtTime(cutoff, t, 0.08);
+		chordSwell *= 0.985;
+		const padLevel = Math.max(frameArea * 0.16, chordSwell * 0.13);
+		audio.padGain.gain.setTargetAtTime(params.muted ? 0 : padLevel, t, chordSwell > 0.9 ? 0.04 : 0.25);
+		audio.padFilter.frequency.setTargetAtTime(300 + Math.max(frameArea, chordSwell * 0.6) * 2500, t, 0.2);
+		// Lados del marco → reverb (izquierdo) y eco (derecho); sin marco, valores de reposo.
+		const rv = sideL >= 0 ? 0.1 + sideL * 1.1 : 0.45, ec = sideR >= 0 ? sideR * 0.7 : 0.32;
+		audio.verbOut.gain.setTargetAtTime(rv, t, 0.15);
+		audio.delayOut.gain.setTargetAtTime(ec, t, 0.15);
+		audio.fb.gain.setTargetAtTime(sideR >= 0 ? 0.25 + sideR * 0.45 : 0.38, t, 0.15);
+		audio.padPan.pan.setTargetAtTime(-tilt * 0.9, t, 0.12);
+		// Girar las manos → trémolo más hondo y más rápido.
+		audio.lfoDepth.gain.setTargetAtTime(handTurn * 0.45, t, 0.1);
+		audio.lfo.frequency.setTargetAtTime(3 + handTurn * 7, t, 0.2);
+		const notes = chordFor(frameFinger)[1];
+		audio.padOsc.forEach((o, i) => o.frequency.setTargetAtTime(440 * Math.pow(2, (notes[i >> 1] - 69) / 12), t, 0.12));
+	}
+
+	if (statsEl) statsEl.innerHTML = `${Math.round(fps)} fps · hands ${hands.length}<br>` +
+		(handsDistance >= 0 ? `filter ${Math.round(250 * Math.pow(2, handsDistance * 6.5))} Hz<br>` : "") +
+		`delay ${params.bpm} BPM · ${keySel.selectedOptions[0].text} ${scaleSel.selectedOptions[0].text}`;
+	requestAnimationFrame(loop);
+}
+
+// ---------------------------------------------------------------------------------------------
+async function start() {
+	try {
+		if (!audio) initAudio();
+		await initCamera();
+		await initVision();
+		document.getElementById("start")?.remove();
+		requestAnimationFrame(loop);
+		// Si el navegador no deja sonar sin un clic, el primer clic o tecla lo despierta.
+		if (audio.ac.state !== "running") {
+			hint.hidden = false;
+			const wake = () => audio.ac.resume().then(() => { if (audio.ac.state === "running") hint.hidden = true; });
+			addEventListener("pointerdown", wake); addEventListener("keydown", wake);
+		}
+	} catch (e) {
+		console.error(e);
+		statusEl.textContent = (e && e.name === "NotAllowedError") ? "Camera blocked: allow it in the browser and try again." : "Could not start: " + (e.message || e);
+	}
+}
+const hint = document.getElementById("hint");
+document.getElementById("go").addEventListener("click", start);
+// La cámara ya tiene permiso de otra vez: arranca solo, sin pantalla de inicio.
+navigator.permissions?.query({ name: "camera" }).then(p => { if (p.state === "granted") start(); }).catch(() => {});
+// Dos selectores: tónica y escala. El acorde de cada dedo sale del carácter de la escala.
+const SCALES = [
+	["minor pentatonic", [0, 3, 5, 7, 10], "minor"],
+	["major pentatonic", [0, 2, 4, 7, 9], "major"],
+	["minor", [0, 2, 3, 5, 7, 8, 10], "minor"],
+	["major", [0, 2, 4, 5, 7, 9, 11], "major"],
+	["dorian", [0, 2, 3, 5, 7, 9, 10], "dorian"],
+	["blues", [0, 3, 5, 6, 7, 10], "minor"],
+	["in-sen", [0, 1, 5, 7, 10], "minor"],
+];
+const keySel = document.getElementById("key"), scaleSel = document.getElementById("scale");
+NOTE_NAMES.forEach((n, i) => keySel.add(new Option(n, i)));
+SCALES.forEach(([name], i) => scaleSel.add(new Option(name, i)));
+keySel.value = "9"; scaleSel.value = "0";
+function applyKey() {
+	const [, steps, mode] = SCALES[+scaleSel.value];
+	params.root = +keySel.value; params.scale = steps; params.mode = mode;
+}
+keySel.addEventListener("change", applyKey);
+scaleSel.addEventListener("change", applyKey);
+// Grabar: la pantalla del instrumento (el lienzo, con la cámara dentro) y su sonido directo. Al
+// parar se descarga el vídeo.
+const recBtn = document.getElementById("recBtn");
+let recorder = null, recStart = 0, recTimer = 0;
+function toggleRec() {
+	if (recorder) { recorder.stop(); return; }
+	if (!audio) return;
+	audio.ac.resume();
+	const stream = new MediaStream([...canvas.captureStream(30).getVideoTracks(), ...audio.recDest.stream.getAudioTracks()]);
+	const type = ["video/mp4;codecs=avc1,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm"].find(t => MediaRecorder.isTypeSupported(t)) || "";
+	const chunks = [];
+	recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8e6 });
+	recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+	recorder.onstop = () => {
+		clearInterval(recTimer);
+		const blob = new Blob(chunks, { type: recorder.mimeType || "video/webm" });
+		const a = document.createElement("a");
+		const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-");
+		a.href = URL.createObjectURL(blob);
+		a.download = `gesto-${stamp}.${blob.type.includes("mp4") ? "mp4" : "webm"}`;
+		a.click();
+		setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+		recorder = null;
+		recBtn.textContent = "rec"; recBtn.classList.remove("on");
+	};
+	recorder.start(1000);
+	recStart = performance.now();
+	recBtn.classList.add("on");
+	const tick = () => { const t = Math.floor((performance.now() - recStart) / 1000); recBtn.textContent = `● ${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")} stop`; };
+	tick(); recTimer = setInterval(tick, 500);
+}
+recBtn.addEventListener("click", toggleRec);
+
+// Sin botones: V muestra u oculta la cámara, M silencia, R graba.
+function toggleCam() { params.showCam = !params.showCam; }
+function toggleMute() { params.muted = !params.muted; }
+addEventListener("keydown", e => { if (e.key === "v") toggleCam(); if (e.key === "m") toggleMute(); if (e.key === "r") toggleRec(); });
+</script>
+</body>
+</html>

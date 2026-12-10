@@ -108,6 +108,14 @@ const ITEMS: Item[] = [
     plate: "#ECEBE7",
   },
   {
+    key: "gesto",
+    name: "Gesto",
+    line: { en: "An instrument you play with your hands on camera.", es: "Un instrumento que se toca con las manos ante la cámara." },
+    img: "/perfil/gesto.jpg",
+    video: "/perfil/gesto.mp4",
+    href: "/lab/gesto.html",
+  },
+  {
     key: "cloth",
     name: "Cloth",
     line: { en: "A hero you can grab: the type printed on a cloth that moves with you.", es: "Un hero que se puede agarrar: el texto impreso en una tela que se mueve contigo." },

@@ -16,4 +16,4 @@ Contact: josepelaez0218@gmail.com
 
 ## On my own (https://www.josepelaez.es/ → On my own)
 
-Music apps (WOODS, Persona), interactive web pieces (a cloth hero, physics letters, image trail, a gyroscope poster), Bitmap Studio.
+Music apps (WOODS, Persona), a hand-tracking instrument played with the camera (Gesto), interactive web pieces (a cloth hero, physics letters, image trail, a gyroscope poster), Bitmap Studio.
