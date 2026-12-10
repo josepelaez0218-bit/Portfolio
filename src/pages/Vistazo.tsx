@@ -158,6 +158,14 @@ const ITEMS: Item[] = [
     loop: true, // plays without rest
   },
   {
+    key: "circle",
+    name: "Circle",
+    line: { en: "A mirror that draws you, or anything moving in a video, with 232 circles from my collection, each picked by its colour.", es: "Un espejo que te dibuja, a ti o a lo que se mueve en un vídeo, con 232 círculos de mi colección, cada uno elegido por su color." },
+    img: "/perfil/circle.jpg",
+    video: "/perfil/circle.mp4", // the gulls clip drawn with the circles
+    href: "/lab/circle.html",
+  },
+  {
     key: "letters",
     name: "Falling letters",
     line: { en: "Letters with real physics that you can push around.", es: "Letras con física real que puedes empujar." },

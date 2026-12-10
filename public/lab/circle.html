@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Circle · Jose Peláez</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+	* { font-family: "JetBrains Mono", ui-monospace, monospace; box-sizing: border-box; }
+	html, body { margin: 0; height: 100%; background: #000; color: #fff; overflow: hidden; font-size: 12px; }
+	canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+	video { display: none; }
+	#start { position: fixed; inset: 0; display: grid; place-items: center; background: #000; z-index: 5; }
+	#start .box { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+	#start h1 { font-size: 13px; letter-spacing: 0.3em; margin: 0 0 0 0.3em; font-weight: 400; }
+	#start #status { min-height: 1.4em; }
+	#upBtn { position: fixed; right: 14px; bottom: 14px; z-index: 4; font: inherit; font-size: 11px; color: #fff; background: rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,0.6); border-radius: 0; height: 26px; padding: 0 10px; cursor: pointer; opacity: 0.5; transition: opacity 0.2s; }
+	#upBtn:hover { opacity: 1; background: #000; }
+</style>
+</head>
+<body>
+<video id="video" playsinline muted></video>
+<canvas id="stage"></canvas>
+<button id="upBtn" title="Upload a video (birds, animals, people…). Click again to go back to the camera">+ video</button>
+<input id="upInput" type="file" accept="video/*" hidden>
+<div id="start"><div class="box"><h1>CIRCLE</h1><div id="status"></div></div></div>
+
+<script type="module">
+import { PoseLandmarker, ImageSegmenter, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+
+// CUERPO: visuales en directo para sesiones y directos de música. Tu silueta, delante de la cámara
+// del portátil, se dibuja con las fotos de la carpeta "fotos": cada zona del cuerpo usa la foto de
+// color más parecido. Quieto, el mosaico se queda estable; al moverte se rompe en trozos de muchos
+// tamaños que salen despedidos. Fotos nuevas en la carpeta (o soltadas encima) entran solas.
+const canvas = document.getElementById("stage"), ctx = canvas.getContext("2d");
+let video = document.getElementById("video"), mirror = true;
+const camVideo = video, statusEl = document.getElementById("status");
+let landmarker = null, lastVideoTime = -1, fx = "shatter", mono = false, cell = 13, mixed = "xl";
+let W = 0, H = 0, dpr = 1;
+function resize() {
+	dpr = Math.min(2, devicePixelRatio || 1);
+	W = innerWidth; H = innerHeight;
+	canvas.width = W * dpr; canvas.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+addEventListener("resize", resize);
+
+// ---------------------------------------------------------------- cámara y postura
+async function initCamera() {
+	statusEl.textContent = "asking for the camera…";
+	video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 960 }, height: { ideal: 540 }, facingMode: "user" }, audio: false });
+	await video.play();
+}
+async function initVision() {
+	statusEl.textContent = "loading body model…";
+	const files = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+	const options = {
+		baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task", delegate: "GPU" },
+		runningMode: "VIDEO", numPoses: 1, outputSegmentationMasks: true, minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5,
+	};
+	try { landmarker = await PoseLandmarker.createFromOptions(files, options); }
+	catch { options.baseOptions.delegate = "CPU"; landmarker = await PoseLandmarker.createFromOptions(files, options); }
+}
+function videoRect() {
+	const vw = video.videoWidth || 1280, vh = video.videoHeight || 720, s = fileMode && !window.__cover ? Math.min(W / vw, H / vh) : Math.max(W / vw, H / vh);  // vídeo subido: tal cual, sin zoom
+	return { x: (W - vw * s) / 2, y: (H - vh * s) / 2, w: vw * s, h: vh * s, s };
+}
+const toScreen = (p, r) => ({ x: r.x + (mirror ? 1 - p.x : p.x) * r.w, y: r.y + p.y * r.h, v: p.visibility ?? 1 });
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+// Índices de MediaPipe Pose
+const P = { nose: 0, eyeL: 2, eyeR: 5, mouthL: 9, mouthR: 10, shL: 11, shR: 12, elL: 13, elR: 14, wrL: 15, wrR: 16, hipL: 23, hipR: 24, knL: 25, knR: 26 };
+const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [24, 26], [25, 27], [26, 28], [15, 19], [16, 20]];
+
+function drawCam(r) { if (!mirror) { ctx.drawImage(video, r.x, r.y, r.w, r.h); return; } ctx.save(); ctx.translate(r.x + r.w, r.y); ctx.scale(-1, 1); ctx.drawImage(video, 0, 0, r.w, r.h); ctx.restore(); }
+
+let level = 0, beat = 0;  // sin micro: la música ya no interviene
+
+// ---------------------------------------------------------------- estado del cuerpo
+let body = null, prevBody = null, motion = 0;  // motion: cuánto se mueven las muñecas (0..1)
+const vel = new Map();
+
+const maskCv = document.createElement("canvas"), mctx = maskCv.getContext("2d", { willReadFrequently: true });
+function bodyMask(cell) {  // el cuerpo aproximado con trazos gruesos (sin segmentación: más ligero)
+	const cw = Math.ceil(W / cell), ch = Math.ceil(H / cell);
+	maskCv.width = cw; maskCv.height = ch;
+	if (!body) return { cw, ch, d: new Uint8ClampedArray(cw * ch * 4) };
+	const sh = dist(body[P.shL], body[P.shR]) / cell;
+	mctx.strokeStyle = "#fff"; mctx.lineCap = "round"; mctx.lineJoin = "round";
+	for (const [a, b] of BONES) {
+		const pa = body[a], pb = body[b]; if (pa.v < 0.3 || pb.v < 0.3) continue;
+		mctx.lineWidth = (a === 11 && b === 12 || a === 23 && b === 24) ? sh * 0.6 : sh * 0.38;
+		mctx.beginPath(); mctx.moveTo(pa.x / cell, pa.y / cell); mctx.lineTo(pb.x / cell, pb.y / cell); mctx.stroke();
+	}
+	// torso relleno y cabeza
+	mctx.fillStyle = "#fff"; mctx.beginPath();
+	for (const i of [11, 12, 24, 23]) mctx.lineTo(body[i].x / cell, body[i].y / cell);
+	mctx.fill();
+	mctx.beginPath(); mctx.arc(body[0].x / cell, body[0].y / cell, sh * 0.42, 0, Math.PI * 2); mctx.fill();
+	return { cw, ch, d: mctx.getImageData(0, 0, cw, ch).data };
+}
+
+// ---------------------------------------------------------------- textura de la cámara
+// Copia de la cámara (espejo, media resolución, más contraste) de la que salen los cuadrados.
+const srcCv = document.createElement("canvas"), sctx = srcCv.getContext("2d");
+function updateSrc(r) {
+	srcCv.width = Math.ceil(W / 2); srcCv.height = Math.ceil(H / 2);
+	const vw = video.videoWidth, vh = video.videoHeight;
+	sctx.save(); sctx.filter = mono ? "grayscale(1) contrast(1.8)" : "saturate(1.15) contrast(1.1)";
+	if (mirror) { sctx.translate(srcCv.width, 0); sctx.scale(-1, 1); }
+	sctx.drawImage(video, -r.x / r.w * vw, -r.y / r.h * vh, W / r.w * vw, H / r.h * vh, 0, 0, srcCv.width, srcCv.height);
+	sctx.restore();
+	updateColors();
+}
+// Rejilla de colores (1 muestra cada 8 px) para saber de qué color es cada trozo de pantalla.
+const CS = 8, colCv = document.createElement("canvas"), colCtx = colCv.getContext("2d", { willReadFrequently: true });
+let colData = null, CW = 1, CH = 1;
+function updateColors() {
+	CW = Math.ceil(W / CS); CH = Math.ceil(H / CS); colCv.width = CW; colCv.height = CH;
+	colCtx.drawImage(srcCv, 0, 0, CW, CH); colData = colCtx.getImageData(0, 0, CW, CH).data;
+}
+function colorAt(x, y) {
+	const i = Math.max(0, Math.min(CW - 1, x / CS | 0)), j = Math.max(0, Math.min(CH - 1, y / CS | 0)), k = (j * CW + i) * 4;
+	return colData ? [colData[k], colData[k + 1], colData[k + 2]] : [128, 128, 128];
+}
+
+// ---------------------------------------------------------------- biblioteca de fotos
+// Cada cuadrado puede ser una foto: se elige la que tiene el color medio más parecido al trozo
+// que tapa (naranja → atardecer, azul → cielo o mar) y se tiñe un poco hacia ese color.
+// Arrastra fotos (o una carpeta) encima de la ventana para usar las tuyas.
+let tiles = [], photos = true, ownTiles = false, libGen = 0;
+const pickCache = new Map();
+// Recorta cada foto a su círculo: busca el objeto (lo que se distingue del color de las esquinas),
+// lo centra y quita todo lo de fuera. El color medio se calcula solo dentro del círculo.
+function addTile(img, name) {
+	const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, A = 96;
+	const a = document.createElement("canvas"); a.width = a.height = A;
+	const ga = a.getContext("2d", { willReadFrequently: true }), k = Math.min(A / iw, A / ih);
+	ga.drawImage(img, (A - iw * k) / 2, (A - ih * k) / 2, iw * k, ih * k);
+	const px = ga.getImageData(0, 0, A, A).data, ox = (A - iw * k) / 2 | 0, oy = (A - ih * k) / 2 | 0;
+	const at = (x, y) => (y * A + x) * 4;
+	const corners = [[ox + 1, oy + 1], [A - ox - 2, oy + 1], [ox + 1, A - oy - 2], [A - ox - 2, A - oy - 2]].map(([x, y]) => at(x, y));
+	const bg = [0, 1, 2].map(ch => corners.reduce((s, i) => s + px[i + ch], 0) / 4);
+	let x0 = A, y0 = A, x1 = 0, y1 = 0;
+	for (let y = oy; y < A - oy; y++) for (let x = ox; x < A - ox; x++) {
+		const i = at(x, y);
+		if (Math.abs(px[i] - bg[0]) + Math.abs(px[i + 1] - bg[1]) + Math.abs(px[i + 2] - bg[2]) > 70) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+	}
+	let cx = A / 2, cy = A / 2, side = Math.min(iw, ih) * k;
+	if (x1 > x0 + 8 && y1 > y0 + 8) {
+		const bw = x1 - x0, bh = y1 - y0;
+		side = Math.min(bw, bh) * 1.02; cx = (x0 + x1) / 2; cy = bh > bw * 1.25 ? y0 + bw / 2 : (y0 + y1) / 2;  // si hay algo debajo (soporte, texto), me quedo con el círculo de arriba
+	}
+	const c = document.createElement("canvas"); c.width = c.height = 64;
+	const g = c.getContext("2d", { willReadFrequently: true });
+	g.beginPath(); g.arc(32, 32, 31.5, 0, Math.PI * 2); g.clip();
+	g.drawImage(img, (cx - side / 2 - (A - iw * k) / 2) / k, (cy - side / 2 - (A - ih * k) / 2) / k, side / k, side / k, 0, 0, 64, 64);
+	const sq = document.createElement("canvas"); sq.width = sq.height = 64;
+	const gs = sq.getContext("2d", { willReadFrequently: true }), m = Math.min(iw, ih);
+	gs.drawImage(img, (iw - m) / 2, (ih - m) / 2, m, m, 0, 0, 64, 64);
+	const avg = gc => { const d = gc.getImageData(0, 0, 64, 64).data; let r = 0, gg = 0, b = 0, n = 0;
+		for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; n++; }
+		n = n || 1; return [r / n, gg / n, b / n]; };
+	const mk = (im, [r, gg, b]) => ({ img: im, r, g: gg, b, l: r * 0.3 + gg * 0.59 + b * 0.11 });
+	tiles.push({ name, circle: mk(c, avg(g)), square: mk(sq, avg(gs)) });
+	pickCache.clear();
+}
+const loadImg = src => new Promise(ok => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+// La biblioteca es la carpeta "fotos": mete ahí lo que descargues y aparece solo (se revisa cada 4 s).
+const known = new Set();
+async function loadLibrary() {
+	if (ownTiles) return;
+	try {
+		const names = (await (await fetch(FOTOS + "list.json")).json()).filter(n => !known.has(n));
+		for (let k = 0; k < names.length; k += 30) {
+			const batch = names.slice(k, k + 30);
+			const imgs = await Promise.all(batch.map(n => loadImg(FOTOS + encodeURIComponent(n))));
+			imgs.forEach((im, x) => { known.add(batch[x]); if (im) addTile(im, batch[x]); });
+		}
+	} catch (e) { console.warn("no fotos folder", e); }
+}
+const FOTOS = "/lab/circle/";
+function pickTile(c, seed) {
+	if (!tiles.length) return null;
+	const key = mono ? "m" + (c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11 >> 3) : (c[0] >> 4) + "," + (c[1] >> 4) + "," + (c[2] >> 4);
+	let best = pickCache.get(key);
+	if (!best) {
+		const l = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
+		const score = t => (t = t[shape], mono) ? Math.abs(t.l - l) : (t.r - c[0]) ** 2 * 0.3 + (t.g - c[1]) ** 2 * 0.59 + (t.b - c[2]) ** 2 * 0.11 * 2;
+		best = tiles.map(t => [score(t), t]).sort((a, b) => a[0] - b[0]).slice(0, 3).map(x => x[1]);  // devuelve la foto; la forma se elige al dibujar
+		pickCache.set(key, best);
+	}
+	return best[seed % best.length];
+}
+const hash = (a, b, c) => ((a * 73856093) ^ (b * 19349663) ^ (c * 83492791)) >>> 0;
+
+// ---------------------------------------------------------------- partículas cuadradas
+// Tamaños muy distintos: muchos diminutos, algunos medianos, pocos grandes.
+const shards = [];
+const randSize = big => Math.max(2, Math.round(big * Math.pow(Math.random(), 2.4)));
+function emit(x, y, vx, vy, s, now, life = 1600) {
+	if (shards.length > 2500) return;
+	shards.push({ x, y, sx: x, sy: y, vx, vy, s, born: now, life: life * (0.6 + Math.random() * 0.8), seed: (Math.random() * 1e6) | 0, spin: Math.random() < 0.5 });
+}
+function stepShards(now, drift = 0) {
+	const t = now / 1000;
+	for (let i = shards.length - 1; i >= 0; i--) {
+		const s = shards[i], a = (now - s.born) / s.life;
+		if (a > 1) { shards.splice(i, 1); continue; }
+		if (drift) { s.vx += Math.sin(s.y * 0.011 + t * 1.3) * drift; s.vy += Math.cos(s.x * 0.009 - t) * drift - drift * 0.6; }
+		else s.vy += 0.06;
+		s.x += s.vx; s.y += s.vy; s.vx *= 0.965; s.vy *= 0.965;
+		const d = s.s * (a < 0.7 ? 1 : 1 - (a - 0.7) / 0.3);  // al final encogen y desaparecen
+		if (d >= 1) { if (!s.c) { s.c = blockColor(s.sx, s.sy, s.s); s.tile = pickTile(s.c, s.seed); } drawTile(s.tile, Math.round(s.x), Math.round(s.y), Math.max(1, Math.round(d)), s.c); }
+	}
+}
+function center() { return { x: (body[P.shL].x + body[P.shR].x + body[P.hipL].x + body[P.hipR].x) / 4, y: (body[P.shL].y + body[P.shR].y + body[P.hipL].y + body[P.hipR].y) / 4 }; }
+const energyNow = () => Math.min(1, motion * 1.6 + beat * 0.8 + level);
+
+// Mosaico del cuerpo en tres escalas: un cuadrado grande, 4 medianos o 16 pequeños según la zona.
+// En los bordes y cuando hay energía se parte más fino; algunos trozos se desplazan (glitch).
+// Tu silueta real (máscara de MediaPipe) o, si no hay, una aproximación con el esqueleto.
+let seg = null, rect = null;
+function inSeg(x, y) {
+	const px = mirror ? 1 - (x - rect.x) / rect.w : (x - rect.x) / rect.w, py = (y - rect.y) / rect.h;  // pantalla → vídeo (espejo con la cámara)
+	if (px < 0 || py < 0 || px >= 1 || py >= 1) return false;
+	if (seg && seg.d[(py * seg.h | 0) * seg.w + (px * seg.w | 0)] > 0.5) return true;
+	return !!(fileMode && mot && mot.frac < 0.4 && mot.d[(py * mot.h | 0) * mot.w + (px * mot.w | 0)]);  // si se mueve todo (cámara en movimiento), no
+}
+// Mosaico en rejilla fija. Cada casilla recuerda su foto y solo la cambia si el color de esa zona
+// cambia de verdad (o si alguien entra o sale de ella): así no parpadea.
+const cells = new Map();
+const cdist = (a, b) => (a[0] - b[0]) ** 2 * 0.3 + (a[1] - b[1]) ** 2 * 0.59 + (a[2] - b[2]) ** 2 * 0.11;
+function blockColor(x, y, s) {  // media de 4 muestras: menos ruido
+	const a = colorAt(x + s * 0.25, y + s * 0.25), b = colorAt(x + s * 0.75, y + s * 0.25), c = colorAt(x + s * 0.25, y + s * 0.75), d = colorAt(x + s * 0.75, y + s * 0.75);
+	return [0, 1, 2].map(k => (a[k] + b[k] + c[k] + d[k]) / 4);
+}
+// Mosaico en rejilla fija. "L+M": casillas grandes (L) como base y medianas (M, la mitad) donde
+// no cabe una grande (bordes, dedos, cuello) o, de vez en cuando, para variar el ritmo.
+function bodyMosaic(now) {
+	const q = cell, e = energyNow(), m = seg || (fileMode && mot) ? null : bodyMask(q);
+	const cols = Math.ceil(W / q), rows = Math.ceil(H / q), seen = new Set();
+	const ctr = body ? center() : { x: W / 2, y: H / 2 };
+	const isOn = (i, j) => i < cols && j < rows && (seg || (fileMode && mot) ? inSeg(i * q + q / 2, j * q + q / 2) : (m.d[(j * m.cw + i) * 4] > 127));
+	const put = (i, j, size, key) => {
+		const x = i * q, y = j * q, c = blockColor(x, y, size);
+		let st = cells.get(key); seen.add(key);
+		if (!st || (cdist(st.c, c) > 900 && now - st.t > 700) || now - st.t > 9000 + (hash(i, j, 3) % 6000)) {
+			st = { tile: pickTile(c, hash(i, j, st ? st.n + 1 : size)), c, t: now, n: st ? st.n + 1 : 0 };
+			cells.set(key, st);
+		}
+		drawTile(st.tile, x, y, size, c);
+		// al moverte fuerte (o con la música), algunas casillas se sueltan y salen despedidas
+		if (e > 0.3 && Math.random() < (e - 0.3) * 0.015 * (q / size) ** 2) {
+			const a = Math.atan2(y - ctr.y, x - ctr.x), sp = 2 + Math.random() * 7 * e;
+			emit(x, y, Math.cos(a) * sp, Math.sin(a) * sp - 1, size * (0.5 + Math.random()), now);
+		}
+	};
+	if (!mixed) {
+		for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) if (isOn(i, j)) put(i, j, q, j * 4096 + i);
+	} else {
+		// bloque de 2×2 casillas: una L si cabe entera, si no, M sueltas
+		const block2 = (I, J) => {
+			const i = I * 2, j = J * 2, on = [isOn(i, j), isOn(i + 1, j), isOn(i, j + 1), isOn(i + 1, j + 1)];
+			if (on[0] && on[1] && on[2] && on[3] && hash(I, J, 9) % 100 < 78) put(i, j, q * 2, (1 << 24) + J * 4096 + I);
+			else on.forEach((o, k) => o && put(i + (k & 1), j + (k >> 1), q, (j + (k >> 1)) * 4096 + i + (k & 1)));
+		};
+		if (mixed === "xl") {
+			// bloque de 4×4: una XL si todo es cuerpo (pecho, espalda); si no, se parte en L y M
+			for (let JJ = 0; JJ * 4 < rows; JJ++) for (let II = 0; II * 4 < cols; II++) {
+				let full = true;
+				for (let b = 0; b < 4 && full; b++) for (let a = 0; a < 4; a++) if (!isOn(II * 4 + a, JJ * 4 + b)) { full = false; break; }
+				if (full && hash(II, JJ, 11) % 100 < 55) put(II * 4, JJ * 4, q * 4, (2 << 24) + JJ * 4096 + II);
+				else for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) block2(II * 2 + a, JJ * 2 + b);
+			}
+		} else for (let J = 0; J * 2 < rows; J++) for (let I = 0; I * 2 < cols; I++) block2(I, J);
+	}
+	for (const k of cells.keys()) if (!seen.has(k)) cells.delete(k);
+}
+let shape = "square";
+// Solo la foto, con sus colores reales: el parecido sale únicamente de elegir bien cuál va en cada sitio.
+function drawTile(t, x, y, d, c) {
+	if (t) { const g = shape === "circle" && d > 8 ? 1 : 0; ctx.drawImage(t[shape].img, x + g, y + g, d - 2 * g, d - 2 * g); return; }
+	ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; ctx.fillRect(x, y, d, d);  // solo mientras cargan las fotos
+}
+function wristSpray(now, amt = 1) {  // brazos rápidos → lluvia de cuadrados de todos los tamaños
+	if (!body) return;
+	for (const w of [P.wrL, P.wrR, P.elL, P.elR]) {
+		const v = vel.get(w) || 0;
+		for (let k = 0; k < Math.min(10, v / 5) * amt; k++) emit(body[w].x + (Math.random() - 0.5) * 30, body[w].y + (Math.random() - 0.5) * 30, (Math.random() - 0.5) * v * 0.5, (Math.random() - 0.5) * v * 0.5, randSize(cell * 2.2), now);
+	}
+	if (beat > 0.95) { const c = center(); for (let k = 0; k < 40; k++) { const a = Math.random() * 6.283, sp = 4 + Math.random() * 10; emit(c.x, c.y, Math.cos(a) * sp, Math.sin(a) * sp, randSize(cell * 2.5), now); } }
+}
+
+// ---------------------------------------------------------------- 1 · shatter
+function fxShatter(r, now) {
+	rect = r;
+	if (fileMode) { ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H); }  // bandas negras alrededor del vídeo
+	drawCam(r); ctx.fillStyle = "rgba(0,0,0,0.4)"; ctx.fillRect(0, 0, W, H);  // tu cámara detrás, algo oscura
+	bodyMosaic(now);
+	wristSpray(now);
+	stepShards(now);
+}
+
+// ---------------------------------------------------------------- acabados
+const monoCv = document.createElement("canvas"), monoCtx = monoCv.getContext("2d");
+function toMono() {
+	monoCv.width = canvas.width; monoCv.height = canvas.height;
+	monoCtx.filter = "grayscale(1) contrast(1.15)"; monoCtx.drawImage(canvas, 0, 0);
+	ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(monoCv, 0, 0); ctx.restore();
+}
+
+// ---------------------------------------------------------------- bucle
+const FX = { shatter: fxShatter };
+function loop() {
+	const now = performance.now(), r = videoRect();
+	if (fileMode) {
+		// vídeo subido: el modelo de Google reconoce pájaros, animales, personas, coches, barcos…
+		if (segmenter && video.readyState >= 2 && video.currentTime !== lastVideoTime) {
+			lastVideoTime = video.currentTime;
+			const res = segmenter.segmentForVideo(video, now), mk = res.categoryMask;
+			if (mk) {
+				const d = mk.getAsUint8Array().slice(); let changed = 0, n = 0;
+				if (seg && seg.d.length === d.length) for (let i = 0; i < d.length; i += 37) { n++; if ((d[i] > 0) !== (seg.d[i] > 0)) changed++; }
+				motion = motion * 0.7 + Math.min(1, n ? changed / n * 25 : 0) * 0.3;  // cuanto se mueve lo reconocido
+				seg = { w: mk.width, h: mk.height, d }; mk.close();
+			}
+			updateMotion();
+			if (mot && mot.frac > 0.002) motion = Math.max(motion, Math.min(1, mot.frac * 6));
+		}
+		body = null; prevBody = null;
+		ctx.imageSmoothingEnabled = true;
+		if (video.videoWidth) { updateSrc(r); FX[fx](r, now); }
+		requestAnimationFrame(loop); return;
+	}
+	if (landmarker && video.readyState >= 2 && video.currentTime !== lastVideoTime) {
+		lastVideoTime = video.currentTime;
+		const res = landmarker.detectForVideo(video, now);
+		loop.raw = res.landmarks && res.landmarks[0] || null;
+		const mk = res.segmentationMasks && res.segmentationMasks[0];
+		if (mk) { seg = { w: mk.width, h: mk.height, d: mk.getAsFloat32Array().slice() }; mk.close(); } else seg = null;
+	}
+	const raw = window.__fakePose || loop.raw;
+	prevBody = body;
+	body = raw ? raw.map(p => toScreen(p, r)) : null;
+	// velocidad de las muñecas → "motion"
+	let mv = 0;
+	if (body && prevBody) for (const j of [P.wrL, P.wrR, P.elL, P.elR]) { const v = dist(body[j], prevBody[j]); vel.set(j, v); mv += v; }
+	motion = motion * 0.8 + Math.min(1, mv / 160) * 0.2;
+	ctx.imageSmoothingEnabled = true;
+	if (video.videoWidth) { updateSrc(r); FX[fx](r, now); } else { ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H); }
+	requestAnimationFrame(loop);
+}
+
+// ---------------------------------------------------------------- vídeo subido
+// Un vídeo (pájaros volando, animales, gente…) sustituye a la cámara. Lo que el modelo de Google
+// reconoce se dibuja con las fotos. Reconoce 20 tipos: pájaro, gato, perro, caballo, vaca, oveja,
+// persona, avión, barco, coche, autobús, tren, moto, bici, botella, planta, silla, sofá, mesa, tele.
+let segmenter = null, fileMode = false, files0 = null;
+// Apoyo para lo que el modelo no reconoce: lo que se mueve respecto al fondo (media lenta del vídeo).
+const motCv = document.createElement("canvas"), motCtx = motCv.getContext("2d", { willReadFrequently: true });
+let mot = null, motBg = null;
+function updateMotion() {
+	const w = 160, h = Math.max(1, Math.round(160 * video.videoHeight / video.videoWidth));
+	if (motCv.width !== w || motCv.height !== h) { motCv.width = w; motCv.height = h; motBg = null; }
+	motCtx.drawImage(video, 0, 0, w, h);
+	const px = motCtx.getImageData(0, 0, w, h).data, n = w * h, fg = new Uint8Array(n);
+	if (!motBg) { motBg = new Float32Array(n); for (let i = 0; i < n; i++) motBg[i] = px[i * 4] * 0.3 + px[i * 4 + 1] * 0.59 + px[i * 4 + 2] * 0.11; }
+	let on = 0;
+	for (let i = 0; i < n; i++) {
+		const l = px[i * 4] * 0.3 + px[i * 4 + 1] * 0.59 + px[i * 4 + 2] * 0.11;
+		if (Math.abs(l - motBg[i]) > 26) fg[i] = 1;
+		motBg[i] += (l - motBg[i]) * 0.1;
+	}
+	const d = new Uint8Array(n);  // engordar 1 píxel: los pájaros son finos
+	for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+		const i = y * w + x, k = fg[i - w - 1] + fg[i - w] + fg[i - w + 1] + fg[i - 1] + fg[i] + fg[i + 1] + fg[i + w - 1] + fg[i + w] + fg[i + w + 1];
+		if (k >= 3) { d[i] = 1; on++; }  // puntos sueltos (ruido del vídeo) fuera; lo que tiene cuerpo, dentro y algo engordado
+	}
+	mot = { w, h, d, frac: on / n };
+}
+async function initSegmenter() {
+	if (segmenter) return;
+	const files = files0 || (files0 = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"));
+	const opts = { baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/image_segmenter/deeplab_v3/float32/1/deeplab_v3.tflite", delegate: "GPU" }, runningMode: "VIDEO", outputCategoryMask: true, outputConfidenceMasks: false };
+	try { segmenter = await ImageSegmenter.createFromOptions(files, opts); }
+	catch { opts.baseOptions.delegate = "CPU"; segmenter = await ImageSegmenter.createFromOptions(files, opts); }
+}
+const upBtn = document.getElementById("upBtn"), upInput = document.getElementById("upInput");
+async function useVideoFile(file) {
+	upBtn.textContent = "loading…";
+	await initSegmenter();
+	const v = document.createElement("video");
+	v.src = URL.createObjectURL(file); v.loop = true; v.playsInline = true; v.muted = true;  // sin sonido: solo lo visual
+	await v.play();
+	if (fileMode) URL.revokeObjectURL(video.src);
+	video = v; mirror = false; fileMode = true; seg = null; mot = null; motBg = null; cells.clear(); lastVideoTime = -1;
+	upBtn.textContent = "camera";
+}
+function backToCamera() {
+	if (!fileMode) return;
+	video.pause(); URL.revokeObjectURL(video.src);
+	video = camVideo; mirror = true; fileMode = false; seg = null; cells.clear(); lastVideoTime = -1;
+	upBtn.textContent = "+ video";
+}
+upBtn.addEventListener("click", () => fileMode ? backToCamera() : upInput.click());
+upInput.addEventListener("change", () => { if (upInput.files[0]) useVideoFile(upInput.files[0]); upInput.value = ""; });
+window.__seg = () => seg; window.__segm = () => segmenter;
+window.__useVideoUrl = async url => useVideoFile(await (await fetch(url)).blob());
+
+// ---------------------------------------------------------------- interfaz
+// Casi sin botones: entras y ya está el efecto. (F: pantalla completa.)
+function setFx(k) { fx = k; }
+// Soltar fotos o carpetas encima: se añaden a la biblioteca.
+addEventListener("dragover", e => e.preventDefault());
+addEventListener("drop", async e => {
+	e.preventDefault();
+	const files = [];
+	const walk = async entry => {
+		if (entry.isFile) files.push(await new Promise(ok => entry.file(ok)));
+		else if (entry.isDirectory) { const rd = entry.createReader(); let batch; do { batch = await new Promise(ok => rd.readEntries(ok)); for (const x of batch) await walk(x); } while (batch.length); }
+	};
+	for (const it of e.dataTransfer.items) { const en = it.webkitGetAsEntry && it.webkitGetAsEntry(); if (en) await walk(en); }
+	const vid = files.find(f => /^video\//.test(f.type)); if (vid) { useVideoFile(vid); return; }
+	for (const f of files.filter(f => /^image\//.test(f.type))) { const i = await loadImg(URL.createObjectURL(f)); if (i) addTile(i); }
+});
+addEventListener("keydown", e => {
+	if (e.key === "f") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+});
+async function start() {
+	loadLibrary();
+	try {
+		statusEl.textContent = "allow the camera";
+		await initCamera(); await initVision();
+		document.getElementById("start")?.remove();
+		resize(); setFx("shatter");
+		requestAnimationFrame(loop);
+	} catch (e) { console.error(e); statusEl.textContent = (e && e.name === "NotAllowedError") ? "Camera blocked: allow it in the address bar and reload." : "Could not start: " + (e.message || e); }
+}
+start();
+window.__setFx = setFx;
+</script>
+</body>
+</html>
