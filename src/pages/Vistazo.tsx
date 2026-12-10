@@ -28,6 +28,7 @@ type Item = {
   img?: string; // local picture (side projects)
   video?: string;
   href?: string;
+  desktopOnly?: boolean; // needs a computer (camera + power): on phones the card says so and does not open
   woods?: boolean; // the two music apps, WOODS playing on hover
   plate?: string; // ground behind a picture shown whole
   ratio?: number; // that picture's width / height
@@ -164,6 +165,7 @@ const ITEMS: Item[] = [
     img: "/perfil/circle.jpg",
     video: "/perfil/circle.mp4", // the gulls clip drawn with the circles
     href: "/lab/circle.html",
+    desktopOnly: true,
   },
   {
     key: "letters",
@@ -195,8 +197,8 @@ const ITEMS: Item[] = [
 ];
 
 const T = {
-  en: { work: "Work", own2: "On my own", title: "Hi, I’m Jose Peláez,\na product designer\nwho designs and builds.", titleOwn: "Hi, I’m Jose Peláez,\nand this is what I make\nwhen nobody’s asking.", caseTitle: "Hi, I’m Jose Peláez,\nthis is my project {name}.", back: "← All work", cta: "Get in touch", try: "View live", result: "Result", role: "Role", team: "Team", year: "Year", close: "Close", own: "Own project" },
-  es: { work: "Trabajo", own2: "Por mi cuenta", title: "Hola, soy Jose Peláez,\nproduct designer\nque diseña y construye.", titleOwn: "Hola, soy Jose Peláez,\ny esto es lo que hago\ncuando nadie me lo pide.", caseTitle: "Hola, soy Jose Peláez,\neste es mi proyecto {name}.", back: "← Todo el trabajo", cta: "Escríbeme", try: "Ver en vivo", result: "Resultado", role: "Rol", team: "Equipo", year: "Año", close: "Cerrar", own: "Proyecto propio" },
+  en: { work: "Work", own2: "On my own", title: "Hi, I’m Jose Peláez,\na product designer\nwho designs and builds.", titleOwn: "Hi, I’m Jose Peláez,\nand this is what I make\nwhen nobody’s asking.", caseTitle: "Hi, I’m Jose Peláez,\nthis is my project {name}.", back: "← All work", cta: "Get in touch", try: "View live", desktopOnly: "Desktop only", result: "Result", role: "Role", team: "Team", year: "Year", close: "Close", own: "Own project" },
+  es: { work: "Trabajo", own2: "Por mi cuenta", title: "Hola, soy Jose Peláez,\nproduct designer\nque diseña y construye.", titleOwn: "Hola, soy Jose Peláez,\ny esto es lo que hago\ncuando nadie me lo pide.", caseTitle: "Hola, soy Jose Peláez,\neste es mi proyecto {name}.", back: "← Todo el trabajo", cta: "Escríbeme", try: "Ver en vivo", desktopOnly: "Solo en ordenador", result: "Resultado", role: "Rol", team: "Equipo", year: "Año", close: "Cerrar", own: "Proyecto propio" },
 };
 
 // The grid: 12 columns, 16px margins and gutters; a project is 6 columns wide
@@ -803,10 +805,11 @@ const Vistazo = () => {
                   <span>{it.name}</span>
                   <span className="text-foreground/50 ml-2 vz-hover">{it.line[lang]}</span>
                   {it.href && (
-                    <a href={it.href} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="vz-hover ml-3 underline underline-offset-[3px] decoration-1 hover:opacity-70">
+                    <a href={it.href} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className={`vz-hover ml-3 underline underline-offset-[3px] decoration-1 hover:opacity-70 ${it.desktopOnly ? "max-md:hidden" : ""}`}>
                       {t.try}
                     </a>
                   )}
+                  {it.href && it.desktopOnly && <span className="ml-3 text-foreground/50 md:hidden">{t.desktopOnly}</span>}
                 </p>
               </div>
               <div
@@ -849,7 +852,7 @@ const Vistazo = () => {
               key={it.key}
               role="link"
               tabIndex={0}
-              onClick={() => window.open(it.href, "_blank", "noopener")}
+              onClick={() => (!it.desktopOnly || !window.matchMedia("(max-width: 767px)").matches) && window.open(it.href, "_blank", "noopener")}
               onKeyDown={(e) => e.key === "Enter" && window.open(it.href, "_blank", "noopener")}
               className={`${cls} cursor-pointer`}
               style={style}

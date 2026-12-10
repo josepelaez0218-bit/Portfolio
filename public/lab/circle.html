@@ -426,7 +426,15 @@ addEventListener("drop", async e => {
 addEventListener("keydown", e => {
 	if (e.key === "f") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
 });
+// Solo en ordenador: en móviles y tabletas no se pide la cámara.
+const isPhone = /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) || matchMedia("(pointer: coarse) and (hover: none)").matches;
 async function start() {
+	if (isPhone) {
+		upBtn.style.display = "none";
+		statusEl.innerHTML = "Circle is made for a computer.<br>Open it on your desktop: josepelaez.es/lab/circle.html";
+		statusEl.style.cssText = "text-align:center;line-height:1.6;opacity:.7;padding:0 24px";
+		return;
+	}
 	loadLibrary();
 	try {
 		statusEl.textContent = "allow the camera";
