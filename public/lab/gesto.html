@@ -25,23 +25,108 @@
 	#legend { bottom: 16px; left: 18px; color: var(--dim); }
 	#legend span { color: var(--hud); }
 	#hint { align-self: center; padding: 0 10px 0 12px; color: #fff; }
-	#controls { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; padding: 6px;
-		border-radius: 999px; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.22);
-		-webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);
-		box-shadow: inset 0 1px 0 rgba(255,255,255,0.18); }
+	/* Barra de abajo: misma estética que la rueda — negro sólido, línea blanca fina, esquinas rectas,
+	   segmentos separados por una línea; el activo se invierte. Iconos geométricos de línea. */
+	#controls { z-index: 4; position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex;
+		background: #000; border: 1px solid #fff; }
+	#controls > * + * { border-left: 1px solid rgba(255,255,255,0.45); }
+	#controls button, #controls select { border-radius: 0; height: 34px; padding: 0 14px; display: flex; align-items: center; gap: 8px;
+		font-size: 12px; letter-spacing: 0.04em; }
+	#controls select { padding-right: 30px; text-align: left;
+		background: #000 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='6'%3E%3Cpath d='M0.5 0.5h7L4 5.5z' fill='none' stroke='white'/%3E%3C/svg%3E") no-repeat right 12px center; }
+	#controls select:hover { background-color: #1a1a1a; }
+	#controls { overflow: visible; }
+	#controls > [hidden] { display: none; }
+	#keyBtn { border-left: 0 !important; }
+	#keyBtn.open svg { transform: rotate(180deg); }
+	/* Selector de tonalidad: una rejilla de 6×2 encima de la barra, mismas líneas blancas. */
+	#keyPop { position: absolute; left: -1px; bottom: calc(100% + 8px); display: grid; grid-template-columns: repeat(6, 44px);
+		background: #000; border: 1px solid #fff; border-left: 1px solid #fff !important; }
+	#keyPop button { height: 38px; padding: 0; justify-content: center; border-radius: 0; font-size: 12px;
+		border-right: 1px solid rgba(255,255,255,0.45); border-bottom: 1px solid rgba(255,255,255,0.45); }
+	#keyPop button:nth-child(6n+1) { border-right: 0; }  /* el primer hijo es el rótulo */
+	#keyPop button:nth-child(n+8) { border-bottom: 0; }
+	#keyPop .modes { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid #fff; }
+	#keyPop .modes button { height: 32px; border-bottom: 0; border-right: 0; }
+	#keyPop .modes button + button { border-left: 1px solid rgba(255,255,255,0.45); }
+	#controls svg { width: 11px; height: 11px; flex: none; }
+	#controls svg * { fill: none; stroke: currentColor; stroke-width: 1.2; }
+	#controls .on svg .fillon { fill: currentColor; }
+	#recBtn svg circle { fill: currentColor; }
+	#recBtn.on { animation: recBlink 1.2s steps(2, jump-none) infinite; }
+	@keyframes recBlink { 50% { background: #ddd; } }
 	button, select { font: inherit; color: var(--hud); background: #000; border: 0;
 		padding: 7px 14px; cursor: pointer; border-radius: 999px; -webkit-appearance: none; appearance: none; }
-	select { padding-right: 14px; }
+	select { padding-right: 14px; field-sizing: content; text-align: center; }
 	button:hover, select:hover { color: #fff; background: #1a1a1a; }
 	button.on { color: #000; background: #fff; }
 	button.on:hover { color: #000; background: #fff; }
 	#start { position: fixed; inset: 0; display: grid; place-items: center; background: #050505; z-index: 5; }
-	#start .box { background: #000; border-radius: 24px; padding: 28px 30px; max-width: 460px; }
-	#start h1 { font-size: 13px; letter-spacing: 0.3em; margin: 0 0 14px; font-weight: 400; }
+	#start .box { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 18px; }
+	#start h1 { font-size: 13px; letter-spacing: 0.3em; margin: 0 0 0 0.3em; font-weight: 400; }
 	#start p { color: var(--dim); margin: 0 0 10px; }
 	#start p span { color: var(--hud); }
-	#start button { margin-top: 10px; padding: 10px 18px; background: #000; color: #fff; border: 1px solid #333; }
-	#status { margin-top: 12px; color: #fff; min-height: 1.4em; }
+	#start button { padding: 10px 22px; background: #fff; color: #000; }
+	#start button:hover { background: #ddd; color: #000; }
+	#status { color: #fff; min-height: 1.4em; max-width: 360px; }
+	/* Panel "hand": la mano (solo los puntos blancos) encima del vídeo, con un círculo de cristal sobre cada dedo. */
+	#handPanel { position: fixed; top: 0; left: 0; bottom: 0; width: 50vw; z-index: 3; display: grid; place-items: center;
+		pointer-events: none; background: #000; overflow: hidden; }
+	#handPanel[hidden] { display: none; }
+	.hstage { position: relative; width: min(44vw, 84vh * 0.757); aspect-ratio: 560 / 740; margin-bottom: 50px; }
+	.hstage > canvas { position: absolute; inset: 0; width: 100%; height: 100%;
+		/* bordes del recorte (el brazo cortado) se desvanecen: ninguna línea recta en los lados ni abajo */
+		-webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent 96%), linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
+		-webkit-mask-composite: source-in; mask-image: linear-gradient(to bottom, #000 62%, transparent 96%), linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
+		mask-composite: intersect; }
+	.glass { background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.3);
+		-webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+	.poly { background: none !important; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; position: relative; }
+	.poly svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+	.poly polygon { fill: #000; stroke: #fff; stroke-width: 1.2px; transition: fill 0.15s; }
+	.poly:hover polygon { fill: #222; }
+	.poly span { position: relative; }
+	.poly.on polygon, .poly.on:hover polygon { fill: #fff; }
+	.poly.on { color: #000 !important; }
+	.poly.tri span { top: 17%; }
+
+	/* Al abrir el panel la mano entra desde abajo, girando un poco, como si alguien la metiera en el plano;
+	   luego aparecen los círculos uno a uno. (Las animaciones se reinician solas cada vez que se abre.) */
+	.hstage > canvas { animation: handIn 1.4s cubic-bezier(0.16, 0.9, 0.25, 1) 0.1s both; transform-origin: 30% 100%; }
+	@keyframes handIn {
+		0% { transform: translate(-18%, 75%) rotate(-14deg); opacity: 0; }
+		35% { opacity: 1; }
+		75% { transform: translate(1%, -2%) rotate(1.5deg); }
+		100% { transform: none; }
+	}
+	.fing { animation: fingIn 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+	.fing:nth-of-type(1) { animation-delay: 1s; } .fing:nth-of-type(2) { animation-delay: 1.07s; }
+	.fing:nth-of-type(3) { animation-delay: 1.14s; } .fing:nth-of-type(4) { animation-delay: 1.21s; }
+	@keyframes fingIn { from { opacity: 0; scale: 0.3; } to { opacity: 1; scale: 1; } }
+	.hstage { transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+	.fing { position: absolute; width: 58px; height: 58px; transform: translate(-50%, -50%); border-radius: 50%;
+		display: grid; place-items: center; font-size: 14px; color: #fff; padding: 0; pointer-events: auto; transition: opacity 0.3s; }
+	.fing:hover { background-color: rgba(255,255,255,0.10); color: #fff; }
+	.fing.on, .fing.on:hover { background: #fff; color: #000; }
+	.fing.open polygon { stroke-width: 1.2px; }
+	.wheel .poly polygon { stroke-width: 0.7px; }  /* la rueda va ampliada x1.8: línea igual de fina */
+	.hstage.zoomed .fing:not(.open) { filter: opacity(0.18); pointer-events: none; }
+	/* La rueda: dentro del escenario ampliado (x1.8), así que sus medidas van divididas por el zoom. */
+	.wheel { position: absolute; width: 0; height: 0; z-index: 1; }
+	.wheel > button { position: absolute; transform: translate(-50%, -50%); width: 36px; height: 36px; padding: 0; border-radius: 50%;
+		font-size: 7.5px; color: #fff; display: grid; place-items: center; pointer-events: auto;
+		opacity: 0; animation: wheelIn 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+	.typebar { position: absolute; left: 0; transform: translate(-50%, -50%); display: flex; background: #000; border: 0.6px solid #fff;
+		opacity: 0; animation: wheelIn 0.35s 0.15s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+	.typebar button { font-size: 6px; padding: 3.5px 5.5px; border-radius: 0; color: #fff; background: #000; pointer-events: auto; }
+	.typebar button + button { border-left: 0.6px solid rgba(255,255,255,0.5); }
+	.typebar button:hover { background: #222; color: #fff; }
+	.typebar button.on, .typebar button.on:hover { background: #fff; color: #000; }
+	.wheel.still .typebar { animation: none; opacity: 1; }
+	.wheel > button:hover { background-color: rgba(255,255,255,0.14); color: #fff; }
+	.wheel > button.on, .wheel > button.on:hover { background: #fff; color: #000; }
+	.wheel.still button { animation: none; opacity: 1; }
+	@keyframes wheelIn { from { opacity: 0; scale: 0.4; } to { opacity: 1; scale: 1; } }
 </style>
 </head>
 <body>
@@ -53,18 +138,19 @@
 
 <div id="controls">
 	<span id="hint" hidden>click anywhere for sound</span>
-	<select id="key" title="Key"></select>
-	<select id="scale" title="Scale"></select>
-	<button id="recBtn" title="Record a video with sound (R)">rec</button>
+	<select id="key" title="Key" hidden></select>
+	<button id="keyBtn" title="Key"><span id="keyLabel">A minor</span><svg viewBox="0 0 12 12"><path d="M1.5 3.5h9L6 9.5z"/></svg></button>
+	<div id="keyPop" hidden></div>
+	<button id="handBtn" title="Choose the chord of each finger (H)"><svg viewBox="0 0 12 12"><polygon class="fillon" points="3.8,0.6 8.2,0.6 11.4,3.8 11.4,8.2 8.2,11.4 3.8,11.4 0.6,8.2 0.6,3.8"/></svg>hand</button>
+	<button id="recBtn" title="Record a video with sound (R)"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.6"/></svg>rec</button>
 </div>
+
+<div id="handPanel" hidden><div class="hstage"><canvas id="handImg"></canvas></div></div>
 
 <div id="start">
 	<div class="box">
 		<h1>GESTO</h1>
-		<p>An instrument you play with your hands in front of the camera. Everything runs in this browser: the image never leaves your computer.</p>
-		<p><span>Pinch</span> thumb with index, middle, ring or pinky: each finger plays one chord of the key.</p>
-		<p><span>Both hands</span>: the distance between them opens the filter. Make a <span>frame</span> with thumbs and fingers to bring in the pad: the last finger you pinched draws the frame and picks one of four chords of the key.</p>
-		<button id="go">Start camera and sound</button>
+		<button id="go">Start</button>
 		<div id="status"></div>
 	</div>
 </div>
@@ -81,7 +167,7 @@ const statusEl = document.getElementById("status");
 // ---------------------------------------------------------------------------------------------
 // Sonido (Web Audio, sin librerías): notas FM tipo campana → filtro → delay a tempo + reverb.
 let audio = null;
-const params = { bpm: 100, scale: [0, 3, 5, 7, 10], muted: false, showCam: true, frameStyle: "stairs", root: 9, mode: "minor" };
+const params = { bpm: 100, scale: [0, 3, 5, 7, 10], muted: false, showCam: true, frameStyle: "stairs", root: 9, chords: null };
 
 function makeImpulse(ac, seconds) {
 	const len = Math.floor(ac.sampleRate * seconds);
@@ -132,6 +218,27 @@ function initAudio() {
 }
 
 function midiHz(n) { return 440 * Math.pow(2, (n - 69) / 12); }
+
+// Nota suelta (una mano): dos sierras desafinadas por un paso bajo que se cierra, del mismo
+// timbre que el pad pero pulsada; pasa por el filtro y los efectos como todo lo demás.
+function playPluck(midi, pan) {
+	if (!audio || params.muted) return;
+	const { ac, filter } = audio;
+	const t = ac.currentTime, f = midiHz(midi);
+	const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = 3;
+	lp.frequency.setValueAtTime(Math.min(9000, f * 9), t);
+	lp.frequency.exponentialRampToValueAtTime(Math.max(200, f * 1.2), t + 0.9);
+	const env = ac.createGain();
+	env.gain.setValueAtTime(0.0001, t);
+	env.gain.exponentialRampToValueAtTime(0.16, t + 0.008);
+	env.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
+	const panner = ac.createStereoPanner(); panner.pan.value = Math.max(-1, Math.min(1, pan));
+	lp.connect(env).connect(panner).connect(filter);
+	for (const c of [-6, 6]) {
+		const o = ac.createOscillator(); o.type = "sawtooth"; o.frequency.value = f; o.detune.value = c;
+		o.connect(lp); o.start(t); o.stop(t + 1.7);
+	}
+}
 
 function playNote(midi, velocity, pan) {
 	if (!audio || params.muted) return;
@@ -192,19 +299,19 @@ const pinchState = { low: [false, false, false, false], high: [false, false, fal
 // El dedo que dibuja el marco central (0 índice, 1 corazón, 2 anular, 3 meñique): el último que
 // has juntado con el pulgar. Cada dedo es un acorde distinto del pad.
 let frameFinger = 0;
+let frameChord = 0;
+let bothSince = 0;  // desde cuándo se ven las dos manos a la vez  // 0-3 mano izquierda, 4-7 mano derecha
 let chordSwell = 0;  // golpe del acorde al pinzar (1 → 0 en ~2 s)
 // Tonalidad: tónica (0 = C … 11 = B) y modo. Las notas de los dedos son la pentatónica de la
 // tonalidad (siempre suena bien) y cada dedo del marco es un acorde de la tonalidad.
 const NOTE_NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
 const keyOffset = () => ((params.root - 9 + 18) % 12) - 6;  // lo más cerca posible de A (-6..+5)
-const CHORDS = {
-	minor: [[0, "m", [0, 7, 12, 15]], [8, "", [-4, 3, 8, 12]], [3, "", [3, 7, 10, 15]], [10, "", [-2, 5, 10, 14]]],  // i VI III VII
-	major: [[0, "", [0, 7, 12, 16]], [5, "", [5, 9, 12, 17]], [7, "", [-5, 2, 7, 11]], [9, "m", [-3, 4, 9, 12]]],    // I IV V vi
-	dorian: [[0, "m", [0, 7, 12, 15]], [5, "", [5, 9, 12, 17]], [3, "", [3, 7, 10, 15]], [10, "", [-2, 5, 10, 14]]], // i IV III VII
-};
+// Acorde de un dedo: [grado sobre la tónica, sufijo, intervalos desde su fundamental]. Cada escala
+// trae sus propios cuatro acordes, con su color (séptimas en blues, sus en in-sen…).
 function chordFor(f) {
-	const [deg, q, iv] = CHORDS[params.mode][f];
-	return [NOTE_NAMES[(params.root + deg) % 12] + q, iv.map(n => 45 + keyOffset() + n)];
+	const [deg, q, iv] = params.chords[f];
+	const bass = 45 + keyOffset() + (deg > 6 ? deg - 12 : deg);  // fundamental cerca de A2
+	return [NOTE_NAMES[(params.root + deg) % 12] + q, iv.map(n => bass + n)];
 }
 const traces = [];       // { x, y, size, id, born, note, img }
 let traceId = 3891;
@@ -232,10 +339,13 @@ resize();
 // Dónde se dibuja el vídeo (cubre la pantalla, en espejo) y paso de coordenadas de la mano a pantalla.
 function videoRect() {
 	const vw = video.videoWidth || 1280, vh = video.videoHeight || 720;
-	const s = Math.max(innerWidth / vw, innerHeight / vh);
+	// Con el panel "hand" abierto la pantalla se parte: la cámara solo ocupa la mitad derecha.
+	const ax = splitView() ? innerWidth / 2 : 0, aw = innerWidth - ax;
+	const s = Math.max(aw / vw, innerHeight / vh);
 	const w = vw * s, h = vh * s;
-	return { x: (innerWidth - w) / 2, y: (innerHeight - h) / 2, w, h, s };
+	return { x: ax + (aw - w) / 2, y: (innerHeight - h) / 2, w, h, s, ax, aw };
 }
+const splitView = () => !document.getElementById("handPanel").hidden;
 function toScreen(p, r) { return { x: r.x + (1 - p.x) * r.w, y: r.y + p.y * r.h }; }  // espejo: como un espejo de verdad
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -248,7 +358,7 @@ function NoteFor(side, f, octave) {
 	return base + params.scale[degree % scaleLen] + 12 * Math.floor(degree / scaleLen);
 }
 
-function handleHand(lm, r, side) {
+function handleHand(lm, r, side, alone) {
 	const pts = lm.map(p => toScreen(p, r));
 	const scale = dist(pts[0], pts[9]) || 1;  // tamaño de la mano (muñeca → nudillo del medio)
 	const state = pinchState[side];
@@ -260,10 +370,14 @@ function handleHand(lm, r, side) {
 		const ratio = dist(pts[4], pts[TIPS[f]]) / scale;
 		if (!state[f] && ratio < 0.28) {
 			state[f] = true;
-			frameFinger = f;
 			const at = { x: (pts[4].x + pts[TIPS[f]].x) / 2, y: (pts[4].y + pts[TIPS[f]].y) / 2 };
-			chordSwell = 1;  // sin campana: el pinzamiento hace sonar el acorde de ese dedo
-			spawnTrace(at, r, chordFor(f)[0], scale);
+			if (!pinchState[side === "low" ? "high" : "low"].some(Boolean)) {
+				// Cada dedo es un acorde (con una mano o con dos). Si la otra mano ya está pinzando, manda ella.
+				frameFinger = f;
+				frameChord = f;  // los mismos cuatro acordes en las dos manos
+				chordSwell = 1;
+				spawnTrace(at, r, chordFor(frameChord)[0], scale);
+			}
 		} else if (state[f] && ratio > 0.42) {
 			state[f] = false;
 		}
@@ -285,7 +399,7 @@ function drawBackgroundGrid() {
 		for (let x = 12; x < innerWidth; x += 18) ctx.fillRect(x, y, 1.2, 1.2);
 }
 
-function drawHand(pts, side) {
+function drawHand(pts, side, alone) {
 	ctx.lineWidth = 1;
 	ctx.strokeStyle = "rgba(255,255,255,0.55)";
 	ctx.beginPath();
@@ -496,8 +610,6 @@ function drawSides(left, right) {
 	const tip = TIPS[frameFinger];
 	ctx.font = "12px \"JetBrains Mono\", monospace";
 	for (const [a, b, v, name, dx] of [[left[4], left[tip], sideL, "reverb", -76], [right[4], right[tip], sideR, "echo", 16]]) {
-		ctx.strokeStyle = "#fff"; ctx.lineWidth = 1 + v * 5;
-		ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
 		pill(`${name} ${Math.round(v * 100)}`, (a.x + b.x) / 2 + dx, (a.y + b.y) / 2, "#fff");
 	}
 }
@@ -530,6 +642,7 @@ function drawDistance(a, b) {
 
 // ---------------------------------------------------------------------------------------------
 // Para las pruebas automáticas (manos simuladas).
+window.__chordFor = f => chordFor(f);
 window.__gesto = { traces, pinchState, get frameFinger() { return frameFinger; }, get frameArea() { return frameArea; }, get handsDistance() { return handsDistance; }, get fx() { return { sideL, sideR, tilt, handTurn }; } };
 
 let lastVideoTime = -1;
@@ -541,13 +654,18 @@ function loop() {
 	ctx.fillStyle = "#050505";
 	ctx.fillRect(0, 0, innerWidth, innerHeight);
 	const r = videoRect();
-	if (params.showCam && video.videoWidth) {
-		ctx.save();
-		ctx.translate(r.x + r.w, r.y); ctx.scale(-1, 1);
-		ctx.drawImage(video, 0, 0, r.w, r.h);
-		ctx.restore();
+	if (r.ax > 0 && video.videoWidth) {
+		// Pantalla partida: la cámara entera pasa por el filtro de glifos (Escalera).
+		drawStairs(r.ax, 0, r.aw, innerHeight, r);
+	} else {
+		if (params.showCam && video.videoWidth) {
+			ctx.save();
+			ctx.translate(r.x + r.w, r.y); ctx.scale(-1, 1);
+			ctx.drawImage(video, 0, 0, r.w, r.h);
+			ctx.restore();
+		}
+		drawBackgroundGrid();
 	}
-	drawBackgroundGrid();
 
 	let hands = [];
 	if (landmarker && video.readyState >= 2 && video.currentTime !== lastVideoTime) {
@@ -567,21 +685,25 @@ function loop() {
 	else if (screenHands.length === 1) { if (screenHands[0].cx < 0.5) low = screenHands[0]; else high = screenHands[0]; }
 	if (!low) pinchState.low.fill(false);
 	if (!high) pinchState.high.fill(false);
-	const lowPts = low ? handleHand(low.lm, r, "low") : null;
-	const highPts = high ? handleHand(high.lm, r, "high") : null;
+	// Dos manos solo si las dos se ven seguidas un rato (una segunda mano que aparece un instante,
+	// o al borde de la imagen, no convierte las notas en acordes).
+	if (low && high) { if (!bothSince) bothSince = now; } else bothSince = 0;
+	const alone = !(low && high && now - bothSince > 350);
+	const lowPts = low ? handleHand(low.lm, r, "low", alone) : null;
+	const highPts = high ? handleHand(high.lm, r, "high", alone) : null;
 
 	frameArea = 0;
 	handsDistance = -1;
 	sideL = sideR = -1; tilt = 0;
-	if (lowPts && highPts) {
+	if (lowPts && highPts && !alone) {
 		drawFrame(lowPts, highPts, r);
 		const a = { x: (lowPts[0].x + lowPts[9].x) / 2, y: (lowPts[0].y + lowPts[9].y) / 2 };
 		const b = { x: (highPts[0].x + highPts[9].x) / 2, y: (highPts[0].y + highPts[9].y) / 2 };
 		handsDistance = Math.min(1, dist(a, b) / innerWidth);
 		drawDistance(a, b);
 	}
-	if (lowPts) drawHand(lowPts, "low");
-	if (highPts) drawHand(highPts, "high");
+	if (lowPts) drawHand(lowPts, "low", alone);
+	if (highPts) drawHand(highPts, "high", alone);
 	{
 		const turns = [lowPts, highPts].filter(Boolean).map(turnOf);
 		handTurn = turns.length ? Math.max(...turns) : 0;
@@ -595,7 +717,7 @@ function loop() {
 	if (frameArea > 0 && lowPts) {  // nombre del acorde junto al dedo que dibuja el marco
 		const tp = lowPts[TIPS[frameFinger]];
 		ctx.font = "15px \"JetBrains Mono\", monospace";
-		pill(chordFor(frameFinger)[0], tp.x - 40, tp.y - 22, "#fff");
+		pill(chordFor(frameChord)[0], tp.x - 40, tp.y - 22, "#fff");
 	}
 	drawTraces(now);
 
@@ -617,13 +739,13 @@ function loop() {
 		// Girar las manos → trémolo más hondo y más rápido.
 		audio.lfoDepth.gain.setTargetAtTime(handTurn * 0.45, t, 0.1);
 		audio.lfo.frequency.setTargetAtTime(3 + handTurn * 7, t, 0.2);
-		const notes = chordFor(frameFinger)[1];
-		audio.padOsc.forEach((o, i) => o.frequency.setTargetAtTime(440 * Math.pow(2, (notes[i >> 1] - 69) / 12), t, 0.12));
+		const notes = chordFor(frameChord)[1];
+		audio.padOsc.forEach((o, i) => o.frequency.setTargetAtTime(440 * Math.pow(2, (notes[i >> 1] - 69) / 12), t, 0.025));  // cambio rápido: sin mezclar acordes
 	}
 
 	if (statsEl) statsEl.innerHTML = `${Math.round(fps)} fps · hands ${hands.length}<br>` +
 		(handsDistance >= 0 ? `filter ${Math.round(250 * Math.pow(2, handsDistance * 6.5))} Hz<br>` : "") +
-		`delay ${params.bpm} BPM · ${keySel.selectedOptions[0].text} ${scaleSel.selectedOptions[0].text}`;
+		`delay ${params.bpm} BPM · ${keySel.selectedOptions[0].text} minor`;
 	requestAnimationFrame(loop);
 }
 
@@ -651,28 +773,220 @@ document.getElementById("go").addEventListener("click", start);
 // La cámara ya tiene permiso de otra vez: arranca solo, sin pantalla de inicio.
 navigator.permissions?.query({ name: "camera" }).then(p => { if (p.state === "granted") start(); }).catch(() => {});
 // Dos selectores: tónica y escala. El acorde de cada dedo sale del carácter de la escala.
-const SCALES = [
-	["minor pentatonic", [0, 3, 5, 7, 10], "minor"],
-	["major pentatonic", [0, 2, 4, 7, 9], "major"],
-	["minor", [0, 2, 3, 5, 7, 8, 10], "minor"],
-	["major", [0, 2, 4, 5, 7, 9, 11], "major"],
-	["dorian", [0, 2, 3, 5, 7, 9, 10], "dorian"],
-	["blues", [0, 3, 5, 6, 7, 10], "minor"],
-	["in-sen", [0, 1, 5, 7, 10], "minor"],
-];
-const keySel = document.getElementById("key"), scaleSel = document.getElementById("scale");
-NOTE_NAMES.forEach((n, i) => keySel.add(new Option(n, i)));
-SCALES.forEach(([name], i) => scaleSel.add(new Option(name, i)));
-keySel.value = "9"; scaleSel.value = "0";
-function applyKey() {
-	const [, steps, mode] = SCALES[+scaleSel.value];
-	params.root = +keySel.value; params.scale = steps; params.mode = mode;
+const M = [0, 7, 12, 16], m = [0, 7, 12, 15], M7 = [0, 7, 11, 16], m7 = [0, 7, 10, 15], D7 = [0, 7, 10, 16];
+// Una sola escala (pentatónica menor) y cuatro acordes, uno por dedo: i VI III VII (en A: Am F C G).
+const SCALE = [0, 3, 5, 7, 10];
+// Acordes: una raíz de la tonalidad (con su color: menor, mayor o dominante) y un tipo: tríada, 7ª,
+// 9ª o sus. Siempre 4 voces; en las 9ª se quita la quinta y se abre la posición (como en un piano).
+const VOICINGS = {
+	m: { "": ["m", [0, 7, 12, 15]], "7": ["m7", [0, 7, 10, 15]], "9": ["m9", [0, 15, 22, 26]], sus: ["sus4", [0, 7, 12, 17]] },
+	M: { "": ["", [0, 7, 12, 16]], "7": ["maj7", [0, 7, 11, 16]], "9": ["maj9", [0, 16, 23, 26]], sus: ["sus2", [0, 7, 12, 14]] },
+	D: { "": ["", [0, 7, 12, 16]], "7": ["7", [0, 7, 10, 16]], "9": ["9", [0, 16, 22, 26]], sus: ["7sus4", [0, 7, 10, 17]] },
+};
+const CHORD_TYPES = [["", "triad"], ["7", "7th"], ["9", "9th"], ["sus", "sus"]];
+// Raíces elegibles (grados de la menor natural, más el V mayor que tira hacia la tónica).
+// Modo menor o mayor: cada uno trae sus siete raíces y su progresión de partida (un acorde por dedo).
+const MODES = {
+	minor: { opts: [[0, "m"], [3, "M"], [5, "m"], [7, "m"], [7, "D"], [8, "M"], [10, "D"]], start: [0, 5, 1, 6], scale: [0, 3, 5, 7, 10] },  // Am F C G
+	major: { opts: [[0, "M"], [2, "m"], [4, "m"], [5, "M"], [7, "D"], [9, "m"], [10, "D"]], start: [0, 4, 5, 3], scale: [0, 2, 4, 7, 9] },  // C G Am F
+};
+let mode = "minor";
+let CHORD_OPTS = MODES.minor.opts;
+const mkChord = (i, t) => { const [deg, fam] = CHORD_OPTS[i]; const [q, iv] = VOICINGS[fam][t]; return [deg, q, iv, i, t]; };
+const CHORDS = MODES.minor.start.map(i => mkChord(i, ""));
+function setMode(m) {
+	if (m === mode) return;
+	mode = m; CHORD_OPTS = MODES[m].opts; params.scale = MODES[m].scale;
+	// Cada dedo vuelve a la progresión del modo, pero conserva su tipo (7ª, 9ª…).
+	params.chords = params.chords.map((c, f) => mkChord(MODES[m].start[f], c[4]));
+	keyLabel.textContent = NOTE_NAMES[+keySel.value] + " " + mode;
+	refreshHandPanel();
 }
-keySel.addEventListener("change", applyKey);
-scaleSel.addEventListener("change", applyKey);
+const keySel = document.getElementById("key");
+NOTE_NAMES.forEach((n, i) => keySel.add(new Option(n + " minor", i)));
+keySel.value = "9";
+params.chords = CHORDS.slice(); params.scale = MODES.minor.scale;
+function applyKey() { params.root = +keySel.value; }
+// La pastilla mide lo que su nota elegida.
+const measurer = document.createElement("span");
+measurer.style.cssText = "position:absolute;visibility:hidden;white-space:pre;font:12px \"JetBrains Mono\", monospace";
+document.body.append(measurer);
+function fitSelect(sel) {
+	if (CSS.supports("field-sizing", "content")) return;
+	measurer.textContent = sel.selectedOptions[0].text;
+	sel.style.width = Math.ceil(measurer.getBoundingClientRect().width + 46) + "px";
+}
+fitSelect(keySel);
+document.fonts.ready.then(() => fitSelect(keySel));
+keySel.addEventListener("change", () => { applyKey(); fitSelect(keySel); });
+// El selector visible: botón con la tonalidad y una rejilla propia (el <select> queda oculto como dato).
+const keyBtn = document.getElementById("keyBtn"), keyPop = document.getElementById("keyPop"), keyLabel = document.getElementById("keyLabel");
+function buildKeyPop() {
+	keyPop.innerHTML = "";
+	// Arriba: menor | mayor, también clicable.
+	const modes = document.createElement("div"); modes.className = "modes";
+	for (const m of ["major", "minor"]) {
+		const b = document.createElement("button");
+		b.textContent = m; if (m === mode) b.className = "on";
+		b.addEventListener("click", e => { e.stopPropagation(); setMode(m); buildKeyPop(); });
+		modes.append(b);
+	}
+	keyPop.append(modes);
+	NOTE_NAMES.forEach((n, i) => {
+		const b = document.createElement("button");
+		b.textContent = n; if (i === +keySel.value) b.className = "on";
+		b.addEventListener("click", e => {
+			e.stopPropagation();
+			keySel.value = String(i); keySel.dispatchEvent(new Event("change"));
+			keyLabel.textContent = n + " " + mode; closeKeyPop();
+		});
+		keyPop.append(b);
+	});
+}
+function closeKeyPop() { keyPop.hidden = true; keyBtn.classList.remove("open"); }
+keyBtn.addEventListener("click", e => {
+	e.stopPropagation();
+	if (keyPop.hidden) { buildKeyPop(); keyPop.hidden = false; keyBtn.classList.add("open"); } else closeKeyPop();
+});
+addEventListener("click", e => { if (!keyPop.hidden && !e.target.closest("#keyPop")) closeKeyPop(); });
+addEventListener("keydown", e => { if (e.key === "Escape") closeKeyPop(); });
+// Panel "hand": la foto de la mano sin el negro (cada punto blanco se queda, el fondo se vuelve
+// transparente) y un círculo de cristal encima de cada dedo; al tocarlo eliges su acorde.
+// Acordes que se pueden elegir (los de la tonalidad menor, más el V mayor que tira hacia la tónica).
+// Solo la mano, sin el brazo: recorte de la foto (más zoom). Coordenadas siguientes, dentro del recorte.
+const CROP = { x: 110, y: 60, w: 560, h: 740 };
+const handPanel = document.getElementById("handPanel"), handBtn = document.getElementById("handBtn");
+const hstage = handPanel.querySelector(".hstage");
+{
+	const img = new Image();
+	img.onload = () => {
+		const c = document.getElementById("handImg");
+		const S = 3;  // a más resolución, para que los puntos sigan nítidos al hacer zoom
+		c.width = CROP.w * S; c.height = CROP.h * S;
+		const g = c.getContext("2d", { willReadFrequently: true });
+		g.imageSmoothingEnabled = false;
+		g.drawImage(img, -CROP.x * S, -CROP.y * S, img.width * S, img.height * S);
+		const d = g.getImageData(0, 0, c.width, c.height), px = d.data;
+		for (let i = 0; i < px.length; i += 4) {
+			const lum = (px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11);
+			px[i] = px[i + 1] = px[i + 2] = 255; px[i + 3] = lum < 40 ? 0 : lum;
+		}
+		g.putImageData(d, 0, 0);
+	};
+	img.src = "hand.png";
+}
+// Botones geométricos en blanco: un polígono de línea fina (relleno negro translúcido para leer
+// el texto encima de los puntos); el elegido se rellena de blanco. Dedos = octógonos, raíces de la
+// rueda = hexágonos, y el tipo tiene tantos lados como su nombre: tríada 3, 7ª 7, 9ª 9, sus 4.
+function polySVG(n) {
+	const rot = -Math.PI / 2 + (n % 2 ? 0 : Math.PI / n);  // impares con punta arriba, pares con lado arriba
+	const pts = Array.from({ length: n }, (_, i) => {
+		const a = rot + (i / n) * Math.PI * 2;
+		return `${(50 + Math.cos(a) * 48).toFixed(2)},${(50 + Math.sin(a) * 48).toFixed(2)}`;
+	}).join(" ");
+	return `<svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="${pts}" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function polyButton(btn, n, text) {
+	btn.classList.add("poly");
+	// Cuanto más largo el nombre, más pequeño: siempre cabe dentro de la forma.
+	const fit = text.length <= 2 ? 1 : text.length <= 3 ? 0.9 : text.length <= 4 ? 0.8 : text.length <= 5 ? 0.68 : 0.58;
+	btn.innerHTML = polySVG(n) + `<span style="font-size:${fit}em">${text}</span>`;
+}
+const pct = (x, y) => `left:${x / CROP.w * 100}%;top:${y / CROP.h * 100}%`;
+// Los círculos se abren en abanico por encima de los dedos (los dedos están muy juntos en la foto).
+const CIRCLES = [[408, 100], [295, 42], [188, 67], [62, 152]];  // justo encima de índice, corazón, anular, meñique
+let fingBtns = [], openOpts = null;
+function buildHandPanel() {
+	hstage.querySelectorAll(".fing").forEach(e => e.remove());
+	fingBtns = CIRCLES.map((_, f) => {
+		const b = document.createElement("button");
+		const [cx, cy] = CIRCLES[f];
+		b.className = "fing"; b.style.cssText = pct(cx, cy);
+		b.addEventListener("click", e => { e.stopPropagation(); toggleOpts(f); });
+		hstage.append(b);
+		return b;
+	});
+	refreshHandPanel();
+}
+function refreshHandPanel() {
+	fingBtns.forEach((b, f) => polyButton(b, 8, chordFor(f)[0]));
+	if (openOpts) toggleOpts(openOpts.f, true);
+}
+// Al tocar el cuadrado de un dedo, la mano se acerca a ese dedo y alrededor sale una rueda:
+// las siete raíces en círculo y, debajo, el tipo (tríada, 7ª, 9ª, sus).
+const ZOOM = 1.8;
+function closeOpts() {
+	if (!openOpts) return;
+	openOpts.el.remove(); fingBtns[openOpts.f].classList.remove("open"); openOpts = null;
+	hstage.style.transform = ""; hstage.classList.remove("zoomed");
+}
+function toggleOpts(f, keepZoom) {
+	const same = openOpts && openOpts.f === f;
+	if (openOpts) { openOpts.el.remove(); fingBtns[openOpts.f].classList.remove("open"); openOpts = null; }
+	if (same && !keepZoom) { closeOpts(); hstage.style.transform = ""; hstage.classList.remove("zoomed"); return; }
+	const [x, y] = CIRCLES[f];
+	const W = hstage.offsetWidth, H = hstage.offsetHeight;
+	const px = x / CROP.w * W, py = y / CROP.h * H;
+	// El dedo elegido al centro de la pantalla.
+	const base = hstage.parentElement.getBoundingClientRect();
+	const sx = (base.width - W) / 2, sy = (base.height - 50 - H) / 2;  // dónde está el escenario sin zoom
+	const dx = base.width / 2 - (sx + W / 2 + (px - W / 2) * ZOOM), dy = base.height / 2 - (sy + H / 2 + (py - H / 2) * ZOOM);
+	hstage.style.transform = `translate(${dx}px, ${dy}px) scale(${ZOOM})`;
+	hstage.classList.add("zoomed");
+	const el = document.createElement("div");
+	el.className = "wheel"; el.style.cssText = `left:${px}px;top:${py}px`;
+	if (keepZoom) el.classList.add("still");  // al cambiar de acorde no se vuelve a animar
+	const cur = params.chords[f], curI = cur[3], curT = cur[4];
+	const R = 62;
+	CHORD_OPTS.forEach(([deg, fam], i) => {
+		const a = -Math.PI / 2 + (i / CHORD_OPTS.length) * Math.PI * 2;
+		const b = document.createElement("button");
+		b.className = i === curI ? "on" : "";
+		b.style.left = Math.cos(a) * R + "px"; b.style.top = Math.sin(a) * R + "px";
+		b.style.animationDelay = i * 25 + "ms";
+		polyButton(b, 6, NOTE_NAMES[(params.root + deg) % 12] + VOICINGS[fam][curT][0]);
+		b.addEventListener("click", e => { e.stopPropagation(); params.chords[f] = mkChord(i, curT); refreshHandPanel(); });
+		el.append(b);
+	});
+	// El tipo: una barra segmentada debajo de la rueda (texto grande y en fila, fácil de leer).
+	const bar = document.createElement("div");
+	bar.className = "typebar"; bar.style.top = R + 44 + "px";
+	el.append(bar);
+	CHORD_TYPES.forEach(([t, label], i) => {
+		const b = document.createElement("button");
+		b.className = t === curT ? "on" : "";
+		b.textContent = label;
+		b.addEventListener("click", e => { e.stopPropagation(); params.chords[f] = mkChord(curI, t); refreshHandPanel(); });
+		bar.append(b);
+	});
+	hstage.append(el);
+	fingBtns[f].classList.add("open");
+	openOpts = { f, el };
+}
+function toggleHand(force) {
+	const show = force ?? handPanel.hidden;
+	handPanel.hidden = !show;
+	handBtn.classList.toggle("on", show);
+	if (show) buildHandPanel(); else closeOpts();
+}
+handBtn.addEventListener("click", () => toggleHand());
+addEventListener("click", e => { if (openOpts && !e.target.closest(".wheel, .fing, #controls")) closeOpts(); });
+addEventListener("keydown", e => { if (e.key === "h") toggleHand(); if (e.key === "Escape") { if (openOpts) closeOpts(); else toggleHand(false); } });
+keySel.addEventListener("change", refreshHandPanel);
+// El círculo del dedo que suena se ilumina.
+(function lightLoop() {
+	if (!handPanel.hidden) {
+		const playing = chordSwell > 0.08 || frameArea > 0 ? frameChord : -1;
+		fingBtns.forEach((b, f) => b.classList.toggle("on", f === playing));
+	}
+	requestAnimationFrame(lightLoop);
+})();
+window.__toggleHand = toggleHand;
+
 // Grabar: la pantalla del instrumento (el lienzo, con la cámara dentro) y su sonido directo. Al
 // parar se descarga el vídeo.
 const recBtn = document.getElementById("recBtn");
+const REC_IDLE = recBtn.innerHTML;
 let recorder = null, recStart = 0, recTimer = 0;
 function toggleRec() {
 	if (recorder) { recorder.stop(); return; }
@@ -693,12 +1007,12 @@ function toggleRec() {
 		a.click();
 		setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 		recorder = null;
-		recBtn.textContent = "rec"; recBtn.classList.remove("on");
+		recBtn.innerHTML = REC_IDLE; recBtn.classList.remove("on");
 	};
 	recorder.start(1000);
 	recStart = performance.now();
 	recBtn.classList.add("on");
-	const tick = () => { const t = Math.floor((performance.now() - recStart) / 1000); recBtn.textContent = `● ${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")} stop`; };
+	const tick = () => { const t = Math.floor((performance.now() - recStart) / 1000); recBtn.innerHTML = `<svg viewBox="0 0 12 12"><rect x="1.5" y="1.5" width="9" height="9" style="fill:currentColor"/></svg>${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")} stop`; };
 	tick(); recTimer = setInterval(tick, 500);
 }
 recBtn.addEventListener("click", toggleRec);
