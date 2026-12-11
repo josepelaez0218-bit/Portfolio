@@ -28,6 +28,7 @@ type Item = {
   img?: string; // local picture (side projects)
   video?: string;
   href?: string;
+  isNew?: boolean; // the latest piece: a small NEW tag next to its name
   desktopOnly?: boolean; // needs a computer (camera + power): on phones the card says so and does not open
   woods?: boolean; // the two music apps, WOODS playing on hover
   plate?: string; // ground behind a picture shown whole
@@ -40,6 +41,16 @@ type Item = {
 };
 
 const ITEMS: Item[] = [
+  {
+    key: "circle",
+    name: "Circle",
+    line: { en: "A mirror that draws you with my circle collection.", es: "Un espejo que te dibuja con mi colección de círculos." },
+    img: "/perfil/circle.jpg",
+    video: "/perfil/circle.mp4", // a street where people and cars are drawn with the circles
+    href: "/lab/circle.html",
+    desktopOnly: true,
+    isNew: true, // first in On my own, with a NEW tag
+  },
   {
     key: "ds",
     intro: { en: ["this is Seedtag Design System, which I designed:", "one set of components for every internal tool."], es: ["este es Seedtag Design System, que diseñé:", "un set de componentes para todas las herramientas."] },
@@ -159,15 +170,6 @@ const ITEMS: Item[] = [
     loop: true, // plays without rest
   },
   {
-    key: "circle",
-    name: "Circle",
-    line: { en: "A mirror that draws you with my circle collection.", es: "Un espejo que te dibuja con mi colección de círculos." },
-    img: "/perfil/circle.jpg",
-    video: "/perfil/circle.mp4", // the gulls clip drawn with the circles
-    href: "/lab/circle.html",
-    desktopOnly: true,
-  },
-  {
     key: "letters",
     name: "Falling letters",
     line: { en: "Letters with real physics that you can push around.", es: "Letras con física real que puedes empujar." },
@@ -197,8 +199,8 @@ const ITEMS: Item[] = [
 ];
 
 const T = {
-  en: { work: "Work", own2: "On my own", title: "Hi, I’m Jose Peláez,\na product designer\nwho designs and builds.", titleOwn: "Hi, I’m Jose Peláez,\nand this is what I make\nwhen nobody’s asking.", caseTitle: "Hi, I’m Jose Peláez,\nthis is my project {name}.", back: "← All work", cta: "Get in touch", try: "View live", desktopOnly: "Desktop only", result: "Result", role: "Role", team: "Team", year: "Year", close: "Close", own: "Own project" },
-  es: { work: "Trabajo", own2: "Por mi cuenta", title: "Hola, soy Jose Peláez,\nproduct designer\nque diseña y construye.", titleOwn: "Hola, soy Jose Peláez,\ny esto es lo que hago\ncuando nadie me lo pide.", caseTitle: "Hola, soy Jose Peláez,\neste es mi proyecto {name}.", back: "← Todo el trabajo", cta: "Escríbeme", try: "Ver en vivo", desktopOnly: "Solo en ordenador", result: "Resultado", role: "Rol", team: "Equipo", year: "Año", close: "Cerrar", own: "Proyecto propio" },
+  en: { work: "Work", own2: "On my own", title: "Hi, I’m Jose Peláez,\na product designer\nwho designs and builds.", titleOwn: "Hi, I’m Jose Peláez,\nand this is what I make\nwhen nobody’s asking.", caseTitle: "Hi, I’m Jose Peláez,\nthis is my project {name}.", back: "← All work", cta: "Get in touch", try: "View live", isNew: "New", desktopOnly: "Desktop only", result: "Result", role: "Role", team: "Team", year: "Year", close: "Close", own: "Own project" },
+  es: { work: "Trabajo", own2: "Por mi cuenta", title: "Hola, soy Jose Peláez,\nproduct designer\nque diseña y construye.", titleOwn: "Hola, soy Jose Peláez,\ny esto es lo que hago\ncuando nadie me lo pide.", caseTitle: "Hola, soy Jose Peláez,\neste es mi proyecto {name}.", back: "← Todo el trabajo", cta: "Escríbeme", try: "Ver en vivo", isNew: "Nuevo", desktopOnly: "Solo en ordenador", result: "Resultado", role: "Rol", team: "Equipo", year: "Año", close: "Cerrar", own: "Proyecto propio" },
 };
 
 // The grid: 12 columns, 16px margins and gutters; a project is 6 columns wide
@@ -803,6 +805,7 @@ const Vistazo = () => {
               <div className="h-[2.9em] md:h-[1.45em] text-[12px] leading-[1.45] mb-2 flex items-end min-w-0">
                 <p className="max-w-[46ch] line-clamp-2 [text-wrap:balance] md:max-w-none md:truncate">
                   <span>{it.name}</span>
+                  {it.isNew && <span className="ml-2 inline-block align-[1px] rounded-full bg-foreground text-background px-[7px] py-[1px] text-[9px] font-medium uppercase tracking-[0.08em] leading-[1.5]">{t.isNew}</span>}
                   <span className="text-foreground/50 ml-2 vz-hover">{it.line[lang]}</span>
                   {it.href && (
                     <a href={it.href} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className={`vz-hover ml-3 underline underline-offset-[3px] decoration-1 hover:opacity-70 ${it.desktopOnly ? "max-md:hidden" : ""}`}>
